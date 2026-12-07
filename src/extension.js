@@ -6,24 +6,24 @@ const vscode = require('vscode');
 const { LocalMediaServer, clearCacheDir } = require('./mediaServer');
 const { getWebviewHtml } = require('./webviewHtml');
 
-const VIEW_TYPE = 'huxonVideo.player';
+const VIEW_TYPE = 'reelpane.player';
 const VIDEO_EXTENSIONS = ['mp4', 'webm', 'mov', 'mkv', 'm4v', 'avi', 'ogv', 'flv'];
 
-class HuxonVideoDocument {
+class ReelPaneDocument {
   constructor(uri) {
     this.uri = uri;
   }
   dispose() {}
 }
 
-class HuxonVideoEditorProvider {
+class ReelPaneEditorProvider {
   constructor(context, mediaServer) {
     this.context = context;
     this.mediaServer = mediaServer;
   }
 
   async openCustomDocument(uri) {
-    return new HuxonVideoDocument(uri);
+    return new ReelPaneDocument(uri);
   }
 
   async resolveCustomEditor(document, webviewPanel) {
@@ -56,7 +56,7 @@ class HuxonVideoEditorProvider {
       }
 
       post({ type: 'status', text: 'Preparing playback...' });
-      const cfg = vscode.workspace.getConfiguration('huxonVideo');
+      const cfg = vscode.workspace.getConfiguration('reelpane');
       const autoPlay = cfg.get('autoPlay', false);
       const autoTranscodeAudio = cfg.get('autoTranscodeAudio', true);
       const ffmpegPath = cfg.get('ffmpegPath', '');
@@ -97,13 +97,13 @@ class HuxonVideoEditorProvider {
           await loadVideo(typeof msg.currentTime === 'number' ? msg.currentTime : 0);
           break;
         case 'openFile':
-          await vscode.commands.executeCommand('huxonVideo.openFile');
+          await vscode.commands.executeCommand('reelpane.openFile');
           break;
         case 'revealInExplorer':
           await vscode.commands.executeCommand('revealFileInOS', document.uri);
           break;
         case 'clearCache':
-          await vscode.commands.executeCommand('huxonVideo.clearCache');
+          await vscode.commands.executeCommand('reelpane.clearCache');
           break;
         case 'showError':
           if (msg.message) vscode.window.showErrorMessage(String(msg.message));
@@ -153,7 +153,7 @@ let sharedMediaServer = null;
 
 function activate(context) {
   sharedMediaServer = new LocalMediaServer();
-  const provider = new HuxonVideoEditorProvider(context, sharedMediaServer);
+  const provider = new ReelPaneEditorProvider(context, sharedMediaServer);
 
   context.subscriptions.push(
     vscode.window.registerCustomEditorProvider(VIEW_TYPE, provider, {
@@ -163,8 +163,8 @@ function activate(context) {
   );
 
   context.subscriptions.push(
-    vscode.commands.registerCommand('huxonVideo.openFile', async () => {
-      const lastDir = context.globalState.get('huxonVideo.lastDir');
+    vscode.commands.registerCommand('reelpane.openFile', async () => {
+      const lastDir = context.globalState.get('reelpane.lastDir');
       const wsDir = vscode.workspace.workspaceFolders && vscode.workspace.workspaceFolders[0]
         ? vscode.workspace.workspaceFolders[0].uri.fsPath
         : undefined;
@@ -185,7 +185,7 @@ function activate(context) {
 
       if (!uris || uris.length === 0) return;
       try {
-        await context.globalState.update('huxonVideo.lastDir', path.dirname(uris[0].fsPath));
+        await context.globalState.update('reelpane.lastDir', path.dirname(uris[0].fsPath));
       } catch {}
 
       for (const uri of uris) {
@@ -195,17 +195,17 @@ function activate(context) {
   );
 
   context.subscriptions.push(
-    vscode.commands.registerCommand('huxonVideo.openWithPlayer', async (uri) => {
+    vscode.commands.registerCommand('reelpane.openWithPlayer', async (uri) => {
       if (uri && uri.fsPath) {
         await vscode.commands.executeCommand('vscode.openWith', uri, VIEW_TYPE);
       } else {
-        await vscode.commands.executeCommand('huxonVideo.openFile');
+        await vscode.commands.executeCommand('reelpane.openFile');
       }
     })
   );
 
   context.subscriptions.push(
-    vscode.commands.registerCommand('huxonVideo.clearCache', async () => {
+    vscode.commands.registerCommand('reelpane.clearCache', async () => {
       const removed = clearCacheDir();
       vscode.window.showInformationMessage(
         removed > 0
@@ -217,12 +217,12 @@ function activate(context) {
 
   const statusBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100);
   statusBar.text = '$(play) Open Video';
-  statusBar.tooltip = 'Open local video file (Ctrl+Alt+V) — Huxon';
-  statusBar.command = 'huxonVideo.openFile';
+  statusBar.tooltip = 'Open local video file in ReelPane (Ctrl+Alt+V) — Huxon';
+  statusBar.command = 'reelpane.openFile';
   context.subscriptions.push(statusBar);
 
   const syncStatusBar = () => {
-    const show = vscode.workspace.getConfiguration('huxonVideo').get('showStatusBarButton', true);
+    const show = vscode.workspace.getConfiguration('reelpane').get('showStatusBarButton', true);
     if (show) statusBar.show();
     else statusBar.hide();
   };
@@ -230,7 +230,7 @@ function activate(context) {
 
   context.subscriptions.push(
     vscode.workspace.onDidChangeConfiguration((e) => {
-      if (e.affectsConfiguration('huxonVideo.showStatusBarButton')) {
+      if (e.affectsConfiguration('reelpane.showStatusBarButton')) {
         syncStatusBar();
       }
     })

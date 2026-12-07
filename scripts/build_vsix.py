@@ -1,4 +1,4 @@
-"""Generate ultra-minimalist monochrome icon assets and build huxon.video-player .vsix."""
+"""Generate ultra-minimalist monochrome icon assets and build huxon.reelpane .vsix."""
 import json
 import math
 import os

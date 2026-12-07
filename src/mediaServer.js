@@ -7,7 +7,7 @@ const http = require('node:http');
 const crypto = require('node:crypto');
 const { spawn, execFile } = require('node:child_process');
 
-const CACHE_DIR = path.join(os.tmpdir(), 'huxon-video-player-cache');
+const CACHE_DIR = path.join(os.tmpdir(), 'reelpane-cache');
 const MAX_CACHE_BYTES = 1500 * 1024 * 1024; // 1.5 GB auto-prune cap
 
 const MIME_MAP = {

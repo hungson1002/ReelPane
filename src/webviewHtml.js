@@ -23,7 +23,7 @@ function getWebviewHtml(webview, fileName, filePath) {
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${cspSource} data: blob:; media-src http://127.0.0.1:* http://localhost:* https: blob: data: ${cspSource}; connect-src http://127.0.0.1:* http://localhost:* https:; style-src 'unsafe-inline' ${cspSource}; script-src 'nonce-${nonce}';" />
-  <title>${safeName} — Video Player</title>
+  <title>${safeName} — ReelPane</title>
   <style>
     :root {
       --bg: #0b0b0d;

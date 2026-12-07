@@ -1,22 +1,22 @@
 <div align="center">
-  <img src="https://raw.githubusercontent.com/hungson1002/VideoPlayer/main/media/icon-128.png" alt="Video Player" width="72">
-  <h1>Video Player</h1>
+  <img src="https://raw.githubusercontent.com/hungson1002/ReelPane/main/media/icon-128.png" alt="ReelPane" width="72">
+  <h1>ReelPane</h1>
   <p><strong>Trình phát video tối giản có đầy đủ âm thanh ngay trong VS Code và các trình soạn thảo tương thích.</strong></p>
   <p>Xem video, tua từng khung hình, kiểm tra khung an toàn 9:16, lặp đoạn A–B và chụp ảnh PNG gốc mà không cần rời khỏi workspace.</p>
   <p>
-    <a href="https://github.com/hungson1002/VideoPlayer/releases">Releases</a> ·
-    <a href="https://github.com/hungson1002/VideoPlayer/issues">Issues</a> ·
+    <a href="https://github.com/hungson1002/ReelPane/releases">Releases</a> ·
+    <a href="https://github.com/hungson1002/ReelPane/issues">Issues</a> ·
     <a href="README.md">English</a>
   </p>
 </div>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hungson1002/VideoPlayer/main/docs/assets/video-player-hero.png" alt="Giao diện Video Player trong trình soạn thảo" width="720">
+  <img src="https://raw.githubusercontent.com/hungson1002/ReelPane/main/docs/assets/reelpane-hero.png" alt="Giao diện ReelPane trong trình soạn thảo" width="720">
 </p>
 
 ## Tổng quan
 
-Các trình soạn thảo nền Electron như VS Code thường thiếu codec AAC/HEVC bản quyền khiến nhiều tệp `.mp4`, `.mov`, `.mkv` bị mất tiếng khi mở trực tiếp. **Video Player** xử lý vấn đề này bằng máy chủ HTTP Range nội bộ (`127.0.0.1`), tự động giữ nguyên luồng hình gốc (`-c:v copy`) và chỉ remux âm thanh sang MP3 192 kbps ngay khi cần.
+Các trình soạn thảo nền Electron như VS Code thường thiếu codec AAC/HEVC bản quyền khiến nhiều tệp `.mp4`, `.mov`, `.mkv` bị mất tiếng khi mở trực tiếp. **ReelPane** xử lý vấn đề này bằng máy chủ HTTP Range nội bộ (`127.0.0.1`), tự động giữ nguyên luồng hình gốc (`-c:v copy`) và chỉ remux âm thanh sang MP3 192 kbps ngay khi cần.
 
 ## Tính năng chính
 
@@ -28,7 +28,7 @@ Các trình soạn thảo nền Electron như VS Code thường thiếu codec AA
 - **Lặp A–B & Khung an toàn 9:16** — vòng lặp đoạn (`A` / `B` / `Esc`), khung an toàn TikTok/Reels (`T`) và xuất ảnh khung hình PNG gốc (`S`).
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hungson1002/VideoPlayer/main/docs/assets/video-player-tools.png" alt="Khung an toàn 9:16 và menu công cụ responsive trên khung chia đôi" width="720">
+  <img src="https://raw.githubusercontent.com/hungson1002/ReelPane/main/docs/assets/reelpane-tools.png" alt="Khung an toàn 9:16 và menu công cụ responsive trên khung chia đôi" width="720">
 </p>
 
 ## Giấy phép

@@ -1,7 +1,7 @@
 {
-  "name": "video-player",
-  "displayName": "Video Player",
-  "description": "Minimalist native-audio video player for VS Code and compatible editors — automatic AAC/MOV/MKV audio remuxing, frame-by-frame stepping, 200% volume boost, A-B loop, 9:16 safe-zone guide, and lossless PNG frame capture.",
+  "name": "reelpane",
+  "displayName": "ReelPane — Video Player",
+  "description": "ReelPane is a minimalist native-audio video player for VS Code and compatible editors — automatic AAC/MOV/MKV audio remuxing, frame-by-frame stepping, 200% volume boost, A-B loop, 9:16 safe-zone guide, and lossless PNG frame capture.",
   "version": "1.2.0",
   "publisher": "huxon",
   "author": {
@@ -16,11 +16,11 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/hungson1002/VideoPlayer.git"
+    "url": "https://github.com/hungson1002/ReelPane.git"
   },
-  "homepage": "https://github.com/hungson1002/VideoPlayer#readme",
+  "homepage": "https://github.com/hungson1002/ReelPane#readme",
   "bugs": {
-    "url": "https://github.com/hungson1002/VideoPlayer/issues"
+    "url": "https://github.com/hungson1002/ReelPane/issues"
   },
   "engines": {
     "vscode": "^1.80.0"
@@ -30,6 +30,7 @@
     "Other"
   ],
   "keywords": [
+    "reelpane",
     "video",
     "player",
     "mp4",
@@ -38,22 +39,21 @@
     "webm",
     "audio",
     "preview",
-    "frame-step",
     "huxon"
   ],
   "activationEvents": [
-    "onCustomEditor:huxonVideo.player",
-    "onCommand:huxonVideo.openFile",
-    "onCommand:huxonVideo.openWithPlayer",
-    "onCommand:huxonVideo.clearCache",
+    "onCustomEditor:reelpane.player",
+    "onCommand:reelpane.openFile",
+    "onCommand:reelpane.openWithPlayer",
+    "onCommand:reelpane.clearCache",
     "onStartupFinished"
   ],
   "main": "./src/extension.js",
   "contributes": {
     "customEditors": [
       {
-        "viewType": "huxonVideo.player",
-        "displayName": "Video Player",
+        "viewType": "reelpane.player",
+        "displayName": "ReelPane",
         "selector": [
           { "filenamePattern": "*.mp4" },
           { "filenamePattern": "*.webm" },
@@ -69,64 +69,64 @@
     ],
     "commands": [
       {
-        "command": "huxonVideo.openFile",
+        "command": "reelpane.openFile",
         "title": "Open Video File...",
-        "category": "Video Player",
+        "category": "ReelPane",
         "icon": "$(play)"
       },
       {
-        "command": "huxonVideo.openWithPlayer",
-        "title": "Open with Video Player",
+        "command": "reelpane.openWithPlayer",
+        "title": "Open with ReelPane",
         "icon": "$(play)"
       },
       {
-        "command": "huxonVideo.clearCache",
+        "command": "reelpane.clearCache",
         "title": "Clear Audio Remux Cache",
-        "category": "Video Player"
+        "category": "ReelPane"
       }
     ],
     "menus": {
       "explorer/context": [
         {
-          "command": "huxonVideo.openWithPlayer",
+          "command": "reelpane.openWithPlayer",
           "when": "resourceExtname =~ /^\\.(mp4|webm|mov|mkv|m4v|avi|ogv|flv)$/i",
           "group": "navigation@1"
         }
       ],
       "commandPalette": [
         {
-          "command": "huxonVideo.openFile"
+          "command": "reelpane.openFile"
         },
         {
-          "command": "huxonVideo.clearCache"
+          "command": "reelpane.clearCache"
         }
       ]
     },
     "keybindings": [
       {
-        "command": "huxonVideo.openFile",
+        "command": "reelpane.openFile",
         "key": "ctrl+alt+v"
       }
     ],
     "configuration": {
-      "title": "Video Player",
+      "title": "ReelPane",
       "properties": {
-        "huxonVideo.autoPlay": {
+        "reelpane.autoPlay": {
           "type": "boolean",
           "default": false,
           "description": "Automatically start playback when opening a video file."
         },
-        "huxonVideo.autoTranscodeAudio": {
+        "reelpane.autoTranscodeAudio": {
           "type": "boolean",
           "default": true,
           "description": "Automatically remux unsupported audio codecs (AAC, AC3, FLAC) or containers (MOV, MKV, AVI) to MP3 while keeping the original video stream lossless so audio plays reliably inside VS Code and compatible editors."
         },
-        "huxonVideo.ffmpegPath": {
+        "reelpane.ffmpegPath": {
           "type": "string",
           "default": "",
           "description": "Custom path to the ffmpeg executable (leave empty for automatic detection via PATH, WinGet, Scoop, or Chocolatey)."
         },
-        "huxonVideo.showStatusBarButton": {
+        "reelpane.showStatusBarButton": {
           "type": "boolean",
           "default": true,
           "description": "Show the quick Open Video button in the status bar."

@@ -1,12 +1,12 @@
 # Changelog
 
-All notable changes to **Video Player (`huxon.video-player`)** will be documented in this file.
+All notable changes to **ReelPane (`huxon.reelpane`)** will be documented in this file.
 
 ## [1.2.0] - 2026-12-07
 
 ### Changed
-- Extracted into a dedicated standalone repository (`hungson1002/VideoPlayer`) under publisher **Huxon** (`huxon`).
-- Localized all UI labels, tooltips, notifications, command titles, settings, and cache storage (`huxon-video-player-cache`) into clean English.
+- Rebranded to **ReelPane** (`huxon.reelpane`) in a dedicated standalone repository (`hungson1002/ReelPane`) under publisher **Huxon** (`huxon`).
+- Localized all UI labels, tooltips, notifications, command titles, settings (`reelpane.*`), and cache storage (`reelpane-cache`) into clean English.
 - Updated `README.md` (English) and added `README.vi.md` (Vietnamese) with product showcase screenshots matching the `RelayCode` repository structure.
 
 ## [1.1.0] - 2026-12-07
