@@ -141,14 +141,20 @@ def build_vsix() -> str:
       <Property Id="Microsoft.VisualStudio.Code.ExtensionPack" Value=""/>
       <Property Id="Microsoft.VisualStudio.Code.ExtensionKind" Value="workspace"/>
       <Property Id="Microsoft.VisualStudio.Code.LocalizedLanguages" Value=""/>
+      <Property Id="Microsoft.VisualStudio.Code.EnabledApiProposals" Value=""/>
+      <Property Id="Microsoft.VisualStudio.Code.ExecutesCode" Value="true"/>
       <Property Id="Microsoft.VisualStudio.Services.Links.Source" Value="{escape(repo_url)}"/>
+      <Property Id="Microsoft.VisualStudio.Services.Links.Getstarted" Value="{escape(repo_url)}"/>
       <Property Id="Microsoft.VisualStudio.Services.Links.GitHub" Value="{escape(repo_url)}"/>
-      <Property Id="Microsoft.VisualStudio.Services.Links.Home" Value="{escape(homepage)}"/>
       <Property Id="Microsoft.VisualStudio.Services.Links.Support" Value="{escape(bugs_url)}"/>
+      <Property Id="Microsoft.VisualStudio.Services.Links.Learn" Value="{escape(homepage)}"/>
+      <Property Id="Microsoft.VisualStudio.Services.Links.Home" Value="{escape(homepage)}"/>
       <Property Id="Microsoft.VisualStudio.Services.Branding.Color" Value="{escape(banner_color)}"/>
       <Property Id="Microsoft.VisualStudio.Services.Branding.Theme" Value="{escape(banner_theme)}"/>
+      <Property Id="Microsoft.VisualStudio.Services.GitHubFlavoredMarkdown" Value="true"/>
+      <Property Id="Microsoft.VisualStudio.Services.Content.Pricing" Value="Free"/>
     </Properties>
-    <License>extension/LICENSE</License>
+    <License>extension/LICENSE.txt</License>
     <Icon>extension/icon.png</Icon>
   </Metadata>
   <Installation>
@@ -159,7 +165,7 @@ def build_vsix() -> str:
     <Asset Type="Microsoft.VisualStudio.Code.Manifest" Path="extension/package.json" Addressable="true"/>
     <Asset Type="Microsoft.VisualStudio.Services.Content.Details" Path="extension/README.md" Addressable="true"/>
     <Asset Type="Microsoft.VisualStudio.Services.Content.Changelog" Path="extension/CHANGELOG.md" Addressable="true"/>
-    <Asset Type="Microsoft.VisualStudio.Services.Content.License" Path="extension/LICENSE" Addressable="true"/>
+    <Asset Type="Microsoft.VisualStudio.Services.Content.License" Path="extension/LICENSE.txt" Addressable="true"/>
     <Asset Type="Microsoft.VisualStudio.Services.Icons.Default" Path="extension/icon.png" Addressable="true"/>
   </Assets>
 </PackageManifest>
@@ -168,21 +174,34 @@ def build_vsix() -> str:
     files_to_pack = [
         ("package.json", "extension/package.json"),
         ("README.md", "extension/README.md"),
+        ("README.vi.md", "extension/README.vi.md"),
         ("CHANGELOG.md", "extension/CHANGELOG.md"),
-        ("LICENSE", "extension/LICENSE"),
+        ("LICENSE", "extension/LICENSE.txt"),
         ("icon.png", "extension/icon.png"),
         (os.path.join("src", "extension.js"), "extension/src/extension.js"),
         (os.path.join("src", "mediaServer.js"), "extension/src/mediaServer.js"),
         (os.path.join("src", "webviewHtml.js"), "extension/src/webviewHtml.js"),
     ]
 
+    allowed_exts = {".json", ".js", ".md", ".png", ".txt", ".vsixmanifest"}
     with zipfile.ZipFile(vsix_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
         zf.writestr("[Content_Types].xml", content_types_xml.encode("utf-8"))
         zf.writestr("extension.vsixmanifest", manifest_xml.encode("utf-8"))
         for rel_src, arc_name in files_to_pack:
             abs_src = os.path.join(ROOT, rel_src)
             if os.path.exists(abs_src):
+                ext = os.path.splitext(arc_name)[1].lower()
+                if ext not in allowed_exts:
+                    raise ValueError(f"Unmapped OPC extension in VSIX entry: {arc_name}")
                 zf.write(abs_src, arc_name)
+
+    with zipfile.ZipFile(vsix_path, "r") as zf:
+        for member in zf.namelist():
+            if member == "[Content_Types].xml":
+                continue
+            ext = os.path.splitext(member)[1].lower()
+            if ext not in allowed_exts:
+                raise ValueError(f"VSIX OPC validation failed for {member}")
 
     size_kb = os.path.getsize(vsix_path) / 1024
     print(f"BUILT_VSIX={vsix_path} ({size_kb:.1f} KB)")

@@ -1,5 +1,7 @@
 .git/**
 .github/**
+.gitignore
+.vscodeignore
 docs/**
 media/**
 scripts/**
