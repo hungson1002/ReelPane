@@ -129,6 +129,43 @@ function probeMedia(filePath, ffprobeBin) {
   });
 }
 
+/**
+ * Largest gap (seconds) between video keyframes in the first 90 s, including
+ * the tail after the last keyframe. Reads packet flags only (no decoding).
+ */
+function probeKeyframeGap(filePath, ffprobeBin, duration) {
+  return new Promise((resolve) => {
+    const args = [
+      '-v', 'error', '-select_streams', 'v:0', '-read_intervals', '%+90',
+      '-show_entries', 'packet=pts_time,flags', '-of', 'csv=p=0', filePath,
+    ];
+    execFile(ffprobeBin, args, { timeout: 15000, windowsHide: true, maxBuffer: 32 * 1024 * 1024 }, (err, stdout) => {
+      if (err || !stdout) return resolve(0);
+      const keys = [];
+      let lastPts = 0;
+      for (const line of stdout.split(/\r?\n/)) {
+        const [ptsStr, flags] = line.split(',');
+        const pts = Number(ptsStr);
+        if (!Number.isFinite(pts)) continue;
+        if (pts > lastPts) lastPts = pts;
+        if (flags && flags.includes('K')) keys.push(pts);
+      }
+      if (!keys.length) return resolve(0);
+      keys.sort((a, b) => a - b);
+      const end = Math.min(duration > 0 ? duration : lastPts, Math.max(lastPts, keys[keys.length - 1]));
+      let gap = 0;
+      for (let i = 1; i < keys.length; i++) gap = Math.max(gap, keys[i] - keys[i - 1]);
+      gap = Math.max(gap, end - keys[keys.length - 1]);
+      resolve(gap);
+    });
+  });
+}
+
+function seekProxyPath(filePath, stat) {
+  const hash = crypto.createHash('sha1').update(`${filePath}|${stat.size}|${stat.mtimeMs}|seek-v1`).digest('hex').slice(0, 16);
+  return path.join(CACHE_DIR, `${hash}.seek.mp4`);
+}
+
 function pruneCacheIfNeeded() {
   try {
     if (!fs.existsSync(CACHE_DIR)) return;
@@ -212,13 +249,19 @@ class LocalMediaServer {
 
       const stat = fs.statSync(entry.playPath);
       const total = stat.size;
+      const etag = `"${total.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}"`;
       const mime = entry.mime || 'video/mp4';
       const commonHeaders = {
         'Access-Control-Allow-Origin': '*',
         'Access-Control-Allow-Headers': 'Range',
-        'Access-Control-Expose-Headers': 'Content-Range, Accept-Ranges, Content-Length',
+        'Access-Control-Expose-Headers': 'Content-Range, Accept-Ranges, Content-Length, ETag',
         'Accept-Ranges': 'bytes',
-        'Cache-Control': 'no-store, no-cache, must-revalidate',
+        // 'no-store' stopped Chromium's media cache from keeping already
+        // fetched ranges, so seeking back re-read the file. Revalidation via
+        // ETag keeps it correct if the file behind the URL changes.
+        'Cache-Control': 'private, no-cache',
+        'ETag': etag,
+        'Last-Modified': new Date(stat.mtimeMs).toUTCString(),
         'Content-Type': mime,
       };
 
@@ -274,11 +317,141 @@ class LocalMediaServer {
     }
   }
 
+  _bins(opts = {}) {
+    const customFfmpeg = (opts.ffmpegPath || '').trim();
+    return {
+      ffmpegBin: findBinary('ffmpeg', customFfmpeg),
+      ffprobeBin: findBinary('ffprobe', customFfmpeg ? path.join(path.dirname(customFfmpeg), path.basename(customFfmpeg).replace(/ffmpeg/i, 'ffprobe')) : ''),
+    };
+  }
+
+  /**
+   * Build a JPEG contact sheet of evenly spaced thumbnails for instant timeline
+   * hover previews. Only keyframes are decoded (-skip_frame nokey), so even long
+   * or 4K files finish in a few seconds. Cached next to the remux cache.
+   */
+  async prepareThumbnails(filePath, info, opts = {}) {
+    await this.start();
+    const duration = Number(info && info.duration) || 0;
+    const vw = Number(info && info.width) || 0;
+    const vh = Number(info && info.height) || 0;
+    if (!(duration > 0) || !vw || !vh) return null;
+
+    const { ffmpegBin } = this._bins(opts);
+    const stat = fs.statSync(filePath);
+    const MAX_THUMBS = 120;
+    const cols = 10;
+    const interval = Math.max(1, duration / MAX_THUMBS);
+    const count = Math.max(1, Math.min(MAX_THUMBS, Math.ceil(duration / interval)));
+    const rows = Math.ceil(count / cols);
+    let tw = 160, th = Math.round((160 * vh / vw) / 2) * 2;
+    if (th > 120) { th = 120; tw = Math.round((120 * vw / vh) / 2) * 2; }
+
+    fs.mkdirSync(CACHE_DIR, { recursive: true });
+    const hash = crypto.createHash('sha1').update(`${filePath}|${stat.size}|${stat.mtimeMs}|thumbs-v1|${tw}x${th}`).digest('hex').slice(0, 16);
+    const sprite = path.join(CACHE_DIR, `${hash}.thumbs.jpg`);
+
+    if (!(fs.existsSync(sprite) && fs.statSync(sprite).size > 512)) {
+      const jobKey = `thumbs:${hash}`;
+      if (!this.activeJobs.has(jobKey)) {
+        const tmpOut = `${sprite}.tmp.jpg`;
+        const args = [
+          '-y', '-v', 'error',
+          '-skip_frame', 'nokey',
+          '-i', filePath,
+          '-an', '-sn', '-dn',
+          '-vf', `fps=1/${interval.toFixed(4)},scale=${tw}:${th}:flags=fast_bilinear,tile=${cols}x${rows}`,
+          '-frames:v', '1', '-q:v', '5',
+          tmpOut,
+        ];
+        const job = new Promise((resolve, reject) => {
+          const child = spawn(ffmpegBin, args, { windowsHide: true });
+          let errText = '';
+          child.stderr.on('data', (d) => { errText += d.toString(); });
+          child.on('error', reject);
+          child.on('close', (code) => {
+            if (code === 0 && fs.existsSync(tmpOut)) {
+              try { fs.renameSync(tmpOut, sprite); resolve(sprite); } catch (e) { reject(e); }
+            } else {
+              try { if (fs.existsSync(tmpOut)) fs.unlinkSync(tmpOut); } catch { /* ignore */ }
+              reject(new Error(`ffmpeg thumbnails exited ${code}: ${errText.slice(0, 200)}`));
+            }
+          });
+        }).finally(() => this.activeJobs.delete(jobKey));
+        this.activeJobs.set(jobKey, job);
+      }
+      await this.activeJobs.get(jobKey);
+    }
+
+    const id = `t${hash}`;
+    this.registry.set(id, { playPath: sprite, origPath: filePath, mime: 'image/jpeg' });
+    return {
+      src: `http://127.0.0.1:${this.port}/thumbs?id=${id}&token=${this.token}`,
+      cols, rows, count, interval, tw, th,
+    };
+  }
+
+  /**
+   * Files with sparse keyframes (common for renders and screen recordings:
+   * x264 defaults to one every 250 frames) make every seek decode seconds of
+   * video. Build a copy with a keyframe every second in the background.
+   * Resolves to null when not needed; calls onStart before encoding begins.
+   */
+  async prepareSeekProxy(filePath, info, opts = {}, onStart = null) {
+    if (opts.optimizeSeeking === false) return null;
+    if (!info || !info.probed || !info.videoCodec || !(info.duration > 0)) return null;
+    if (info.duration > 30 * 60) return null; // keep background work bounded
+    await this.start();
+    const { ffmpegBin, ffprobeBin } = this._bins(opts);
+    const stat = fs.statSync(filePath);
+    const out = seekProxyPath(filePath, stat);
+
+    if (!(fs.existsSync(out) && fs.statSync(out).size > 1024)) {
+      const gap = await probeKeyframeGap(filePath, ffprobeBin, info.duration);
+      if (!(gap > 2.5)) return null;
+      const jobKey = `seek:${out}`;
+      if (!this.activeJobs.has(jobKey)) {
+        if (onStart) onStart(gap);
+        fs.mkdirSync(CACHE_DIR, { recursive: true });
+        const gop = String(Math.max(12, Math.round(info.fps || 30)));
+        const tmpOut = `${out}.tmp.mp4`;
+        const args = [
+          '-y', '-v', 'error', '-i', filePath,
+          '-map', '0:v:0', '-map', '0:a:0?',
+          '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2',
+          '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p',
+          '-g', gop, '-keyint_min', gop, '-sc_threshold', '0',
+          '-c:a', 'libmp3lame', '-b:a', '192k', '-ar', '48000', '-ac', '2',
+          '-movflags', '+faststart',
+          tmpOut,
+        ];
+        const job = new Promise((resolve, reject) => {
+          const child = spawn(ffmpegBin, args, { windowsHide: true });
+          let errText = '';
+          child.stderr.on('data', (d) => { errText += d.toString(); });
+          child.on('error', reject);
+          child.on('close', (code) => {
+            if (code === 0 && fs.existsSync(tmpOut)) {
+              try { fs.renameSync(tmpOut, out); pruneCacheIfNeeded(); resolve(out); } catch (e) { reject(e); }
+            } else {
+              try { if (fs.existsSync(tmpOut)) fs.unlinkSync(tmpOut); } catch { /* ignore */ }
+              reject(new Error(`ffmpeg seek proxy exited ${code}: ${errText.slice(0, 200)}`));
+            }
+          });
+        }).finally(() => this.activeJobs.delete(jobKey));
+        this.activeJobs.set(jobKey, job);
+      }
+      await this.activeJobs.get(jobKey);
+    }
+
+    const id = crypto.createHash('sha1').update(`${filePath}|${stat.mtimeMs}|seek`).digest('hex').slice(0, 16);
+    this.registry.set(id, { playPath: out, origPath: filePath, mime: 'video/mp4' });
+    return { streamUrl: `http://127.0.0.1:${this.port}/video?id=${id}&token=${this.token}&v=seek-${Math.floor(stat.mtimeMs)}` };
+  }
+
   async prepareMedia(filePath, opts = {}, onStatus = null) {
     await this.start();
-    const customFfmpeg = (opts.ffmpegPath || '').trim();
-    const ffmpegBin = findBinary('ffmpeg', customFfmpeg);
-    const ffprobeBin = findBinary('ffprobe', customFfmpeg ? path.join(path.dirname(customFfmpeg), path.basename(customFfmpeg).replace(/ffmpeg/i, 'ffprobe')) : '');
+    const { ffmpegBin, ffprobeBin } = this._bins(opts);
 
     const stat = fs.statSync(filePath);
     const ext = path.extname(filePath).toLowerCase();
@@ -294,12 +467,22 @@ class LocalMediaServer {
     const videoOk = !info.videoCodec || NATIVE_VIDEO_CODECS.has(info.videoCodec);
     const containerOk = NATIVE_CONTAINERS.has(ext);
     const needConvert = opts.autoTranscodeAudio !== false && info.probed && (!audioOk || !videoOk || !containerOk);
+    const cachedSeek = seekProxyPath(filePath, stat);
 
-    if (needConvert) {
+    if (opts.optimizeSeeking !== false && fs.existsSync(cachedSeek) && fs.statSync(cachedSeek).size > 1024) {
+      playPath = cachedSeek;
+      playMime = 'video/mp4';
+      transcodedMode = 'seek-proxy';
+    } else if (needConvert) {
       fs.mkdirSync(CACHE_DIR, { recursive: true });
-      const hash = crypto.createHash('sha1').update(`${filePath}|${stat.size}|${stat.mtimeMs}|v1`).digest('hex').slice(0, 16);
-      const cachedMp4 = path.join(CACHE_DIR, `${hash}.mp4`);
       const mode = (videoOk && (!info.videoCodec || info.videoCodec === 'h264')) ? 'audio-remux' : 'full-transcode';
+      // v2 for full transcodes: denser keyframes (faster seeking) than v1 outputs.
+      const cacheVer = mode === 'full-transcode' ? 'v2' : 'v1';
+      const hash = crypto.createHash('sha1').update(`${filePath}|${stat.size}|${stat.mtimeMs}|${cacheVer}`).digest('hex').slice(0, 16);
+      const cachedMp4 = path.join(CACHE_DIR, `${hash}.mp4`);
+      // Keyframe every ~1s so a seek never has to decode more than ~1s of frames
+      // (x264 default is 250 frames, i.e. up to 8-10s of decoding per seek).
+      const gop = String(Math.max(12, Math.round(info.fps || 30)));
 
       if (fs.existsSync(cachedMp4) && fs.statSync(cachedMp4).size > 1024) {
         playPath = cachedMp4;
@@ -326,6 +509,7 @@ class LocalMediaServer {
                 '-y', '-v', 'error', '-i', filePath,
                 '-map', '0:v:0', '-map', '0:a:0?',
                 '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p',
+                '-g', gop, '-keyint_min', gop, '-sc_threshold', '0',
                 '-c:a', 'libmp3lame', '-b:a', '192k', '-ar', '48000', '-ac', '2',
                 '-movflags', '+faststart',
                 tmpOut,

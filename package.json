@@ -2,7 +2,7 @@
   "name": "reelpane",
   "displayName": "ReelPane — Video Player",
   "description": "ReelPane is a minimalist native-audio video player for VS Code and compatible editors — automatic AAC/MOV/MKV audio remuxing, frame-by-frame stepping, 200% volume boost, A-B loop, 9:16 safe-zone guide, and lossless PNG frame capture.",
-  "version": "1.2.0",
+  "version": "1.4.0",
   "publisher": "huxon",
   "author": {
     "name": "Huxon",
@@ -125,6 +125,16 @@
           "type": "string",
           "default": "",
           "description": "Custom path to the ffmpeg executable (leave empty for automatic detection via PATH, WinGet, Scoop, or Chocolatey)."
+        },
+        "reelpane.optimizeSeeking": {
+          "type": "boolean",
+          "default": true,
+          "description": "When a video has keyframes more than 2.5 s apart (common for renders and screen recordings), build a seek-friendly copy (H.264, keyframe every second) in the background and switch to it automatically. Applies to videos up to 30 minutes."
+        },
+        "reelpane.rememberPlayback": {
+          "type": "boolean",
+          "default": true,
+          "description": "Resume each video where you left off and remember the last volume and playback speed."
         },
         "reelpane.showStatusBarButton": {
           "type": "boolean",

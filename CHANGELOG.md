@@ -2,6 +2,43 @@
 
 All notable changes to **ReelPane (`huxon.reelpane`)** will be documented in this file.
 
+## [1.4.0] - 2026-12-12
+
+### Added
+- Seek optimization for videos with sparse keyframes (`reelpane.optimizeSeeking`, on by default). When keyframes are more than 2.5 s apart (x264's default of one every 250 frames, typical for renders and screen recordings), a copy with a keyframe every second is built in the background and the player switches to it without losing position or play state. Seeks drop from roughly 150–590 ms to 16–83 ms on a 1080×1920 test render. The copy is cached, so later opens use it immediately. Applies to videos up to 30 minutes.
+
+## [1.3.1] - 2026-12-12
+
+### Fixed
+- Timeline hover previews appear instantly: ffmpeg now builds a cached thumbnail contact sheet in the background (keyframes only, about 1–2 s for a 10-minute 1080p file) instead of decoding a frame from the video on every hover. The live frame preview is kept only as a fallback until the sheet is ready.
+
+## [1.3.0] - 2026-12-12
+
+### Added
+- Frame thumbnail preview while hovering or dragging the timeline.
+- Resume playback where you left off per file, and remember the last volume and speed (`reelpane.rememberPlayback`, on by default).
+- Follows the VS Code colour theme: light, dark and high-contrast variants; focus rings use the theme focus colour.
+- Labelled **A** / **B** markers on the timeline for the A–B loop, with a hatched loop region.
+- Drag & drop a video file onto the player to open it (hold Shift while dropping in VS Code).
+- Volume above 100% is shown in amber on the slider and percentage.
+- Accessible names for icon buttons, a keyboard-focusable timeline (`Home` / `End`), and a hidden cursor in idle theater mode.
+
+### Fixed
+- Double-clicking the video toggles theater mode without also pausing and resuming playback.
+- The speed control is a compact pill instead of a wide native dropdown with a detached arrow.
+- Thicker timeline with an always-visible handle, easier to grab.
+- In narrow panes the file name keeps priority over the media details; "Open file" is now an icon button.
+
+## [1.2.1] - 2026-12-12
+
+### Fixed
+- Seeking is much faster: scrubbing and held arrow keys now coalesce into one in-flight seek instead of restarting decoding on every pointer move or key repeat.
+- Already-fetched ranges are reused by the player cache (`Cache-Control: private, no-cache` + `ETag` instead of `no-store`), so seeking back no longer re-reads the file.
+- Full transcodes (HEVC/MKV/AVI → H.264) now place a keyframe about every second (`-g <fps>`), so a seek decodes at most ~1s of video. Existing full-transcode cache entries are rebuilt once.
+
+### Added
+- A "Buffering..." indicator appears when a seek or playback stalls for more than 350 ms.
+
 ## [1.2.0] - 2026-12-07
 
 ### Changed

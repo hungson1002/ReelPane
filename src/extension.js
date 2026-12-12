@@ -8,6 +8,42 @@ const { getWebviewHtml } = require('./webviewHtml');
 
 const VIEW_TYPE = 'reelpane.player';
 const VIDEO_EXTENSIONS = ['mp4', 'webm', 'mov', 'mkv', 'm4v', 'avi', 'ogv', 'flv'];
+const POSITIONS_KEY = 'reelpane.positions';
+const PREFS_KEY = 'reelpane.prefs';
+const MAX_REMEMBERED = 200;
+
+function positionKey(filePath) {
+  return process.platform === 'win32' ? filePath.toLowerCase() : filePath;
+}
+
+function getResumeTime(context, filePath) {
+  const all = context.globalState.get(POSITIONS_KEY, {});
+  const entry = all[positionKey(filePath)];
+  return entry && typeof entry.t === 'number' ? entry.t : 0;
+}
+
+async function savePlaybackState(context, filePath, msg) {
+  const t = Number(msg.time);
+  const d = Number(msg.duration);
+  if (Number.isFinite(t) && Number.isFinite(d) && d > 0) {
+    const all = { ...context.globalState.get(POSITIONS_KEY, {}) };
+    const key = positionKey(filePath);
+    // Forget the position near the very start or end so the video opens from the top.
+    if (t > 3 && t < d - 3) all[key] = { t, at: Date.now() };
+    else delete all[key];
+    const keys = Object.keys(all);
+    if (keys.length > MAX_REMEMBERED) {
+      keys.sort((a, b) => (all[a].at || 0) - (all[b].at || 0));
+      for (const k of keys.slice(0, keys.length - MAX_REMEMBERED)) delete all[k];
+    }
+    await context.globalState.update(POSITIONS_KEY, all);
+  }
+  const volume = Number(msg.volume);
+  const rate = Number(msg.rate);
+  if (Number.isFinite(volume) && Number.isFinite(rate)) {
+    await context.globalState.update(PREFS_KEY, { volume, rate });
+  }
+}
 
 class ReelPaneDocument {
   constructor(uri) {
@@ -60,16 +96,18 @@ class ReelPaneEditorProvider {
       const autoPlay = cfg.get('autoPlay', false);
       const autoTranscodeAudio = cfg.get('autoTranscodeAudio', true);
       const ffmpegPath = cfg.get('ffmpegPath', '');
+      const optimizeSeeking = cfg.get('optimizeSeeking', true);
 
       try {
         const result = await this.mediaServer.prepareMedia(
           filePath,
-          { autoTranscodeAudio, ffmpegPath },
+          { autoTranscodeAudio, ffmpegPath, optimizeSeeking },
           (statusMsg) => post({ type: 'status', text: statusMsg })
         );
         if (disposed) return;
 
         const externalUri = await vscode.env.asExternalUri(vscode.Uri.parse(result.streamUrl));
+        const remember = cfg.get('rememberPlayback', true);
         post({
           type: 'load',
           src: externalUri.toString(true),
@@ -79,7 +117,30 @@ class ReelPaneEditorProvider {
           transcodedMode: result.transcodedMode,
           autoPlay: preserveTime === null ? autoPlay : false,
           preserveTime,
+          resumeTime: remember && preserveTime === null ? getResumeTime(this.context, filePath) : 0,
+          prefs: remember ? this.context.globalState.get(PREFS_KEY, null) : null,
         });
+
+        // Build the hover-preview contact sheet in the background.
+        this.mediaServer.prepareThumbnails(filePath, result.info, { ffmpegPath })
+          .then(async (thumbs) => {
+            if (!thumbs || disposed) return;
+            const thumbUri = await vscode.env.asExternalUri(vscode.Uri.parse(thumbs.src));
+            post({ type: 'thumbs', ...thumbs, src: thumbUri.toString(true) });
+          })
+          .catch(() => { /* hover falls back to live frame preview */ });
+
+        // Sparse keyframes make seeking slow: build a seek-friendly copy and hot-swap to it.
+        if (result.transcodedMode !== 'seek-proxy') {
+          this.mediaServer.prepareSeekProxy(filePath, result.info, { ffmpegPath, optimizeSeeking },
+            () => post({ type: 'optimizing', on: true }))
+            .then(async (proxy) => {
+              if (!proxy || disposed) return;
+              const proxyUri = await vscode.env.asExternalUri(vscode.Uri.parse(proxy.streamUrl));
+              post({ type: 'load', swap: true, src: proxyUri.toString(true), info: result.info, transcodedMode: 'seek-proxy' });
+            })
+            .catch(() => post({ type: 'optimizing', on: false }));
+        }
       } catch (err) {
         if (!disposed) {
           vscode.window.showErrorMessage(`Failed to open video ${fileName}: ${err.message || err}`);
@@ -102,6 +163,29 @@ class ReelPaneEditorProvider {
         case 'revealInExplorer':
           await vscode.commands.executeCommand('revealFileInOS', document.uri);
           break;
+        case 'persist':
+          if (vscode.workspace.getConfiguration('reelpane').get('rememberPlayback', true)) {
+            try { await savePlaybackState(this.context, filePath, msg); } catch { /* ignore */ }
+          }
+          break;
+        case 'openUris': {
+          const list = Array.isArray(msg.uris) ? msg.uris : [];
+          let opened = 0;
+          for (const raw of list.slice(0, 10)) {
+            let uri;
+            try {
+              uri = /^[a-z][a-z0-9+.-]*:/i.test(raw) && !/^[a-z]:[\\/]/i.test(raw)
+                ? vscode.Uri.parse(raw)
+                : vscode.Uri.file(raw);
+            } catch { continue; }
+            const ext = path.extname(uri.path).slice(1).toLowerCase();
+            if (!VIDEO_EXTENSIONS.includes(ext)) continue;
+            await vscode.commands.executeCommand('vscode.openWith', uri, VIEW_TYPE);
+            opened++;
+          }
+          if (!opened) vscode.window.showWarningMessage('ReelPane: drop a video file (' + VIDEO_EXTENSIONS.join(', ') + ').');
+          break;
+        }
         case 'clearCache':
           await vscode.commands.executeCommand('reelpane.clearCache');
           break;

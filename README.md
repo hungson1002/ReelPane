@@ -40,7 +40,7 @@ Designed in matte obsidian monochrome with container-query breakpoints, the inte
 1. Download the latest `.vsix` from [Releases](https://github.com/hungson1002/ReelPane/releases) (or build from source below).
 2. Install via **Extensions: Install from VSIX...** or CLI:
    ```powershell
-   code --install-extension huxon-reelpane-1.2.0.vsix
+   code --install-extension huxon-reelpane-1.4.0.vsix
    ```
 3. Click any `.mp4`, `.mov`, `.mkv`, or `.webm` file in the Explorer, press `Ctrl+Alt+V`, or click **Open Video** in the bottom status bar.
 
@@ -83,7 +83,7 @@ Requires **Node.js 18+** and **Python 3.10+** with **Pillow** (only needed to re
 python scripts/build_vsix.py
 ```
 
-This generates `huxon-reelpane-1.2.0.vsix` ready for installation in VS Code, Antigravity IDE, Cursor, and other compatible editors.
+This generates `huxon-reelpane-1.4.0.vsix` ready for installation in VS Code, Antigravity IDE, Cursor, and other compatible editors.
 
 ## Author & License
 

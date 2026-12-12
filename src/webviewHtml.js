@@ -22,23 +22,55 @@ function getWebviewHtml(webview, fileName, filePath) {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${cspSource} data: blob:; media-src http://127.0.0.1:* http://localhost:* https: blob: data: ${cspSource}; connect-src http://127.0.0.1:* http://localhost:* https:; style-src 'unsafe-inline' ${cspSource}; script-src 'nonce-${nonce}';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${cspSource} data: blob: http://127.0.0.1:* http://localhost:*; media-src http://127.0.0.1:* http://localhost:* https: blob: data: ${cspSource}; connect-src http://127.0.0.1:* http://localhost:* https:; style-src 'unsafe-inline' ${cspSource}; script-src 'nonce-${nonce}';" />
   <title>${safeName} — ReelPane</title>
   <style>
     :root {
       --bg: #0b0b0d;
       --surface: rgba(16, 16, 19, 0.90);
       --surface-solid: #141418;
-      --surface-hover: rgba(255, 255, 255, 0.08);
-      --surface-active: rgba(255, 255, 255, 0.14);
-      --border: rgba(255, 255, 255, 0.08);
-      --border-strong: rgba(255, 255, 255, 0.16);
+      --surface-hover: rgba(var(--ink), 0.08);
+      --surface-active: rgba(var(--ink), 0.14);
+      --border: rgba(var(--ink), 0.08);
+      --border-strong: rgba(var(--ink), 0.16);
       --text: #f4f4f5;
       --text-muted: #8e8e98;
       --text-subtle: #63636e;
       --accent: #ffffff;
+      --accent-ink: #0b0b0d;
+      --ink: 255, 255, 255;
+      --boost: #f5a524;
+      --focus: var(--vscode-focusBorder, rgba(255, 255, 255, 0.45));
       --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
       --font-mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+    }
+
+    /* Follow the VS Code colour theme (webview <body> carries vscode-light / vscode-high-contrast). */
+    body.vscode-light {
+      --bg: #f2f2f4;
+      --surface: rgba(251, 251, 252, 0.92);
+      --surface-solid: #ffffff;
+      --surface-hover: rgba(0, 0, 0, 0.06);
+      --surface-active: rgba(0, 0, 0, 0.11);
+      --border: rgba(0, 0, 0, 0.09);
+      --border-strong: rgba(0, 0, 0, 0.17);
+      --text: #18181b;
+      --text-muted: #5c5c66;
+      --text-subtle: #8a8a94;
+      --accent: #18181b;
+      --accent-ink: #ffffff;
+      --ink: 0, 0, 0;
+      --boost: #c2560c;
+    }
+    body.vscode-high-contrast {
+      --border: var(--vscode-contrastBorder, #6fc3df);
+      --border-strong: var(--vscode-contrastBorder, #6fc3df);
+      --text-muted: #d4d4d8;
+      --text-subtle: #b4b4bc;
+    }
+    body.vscode-high-contrast.vscode-light {
+      --text-muted: #27272a;
+      --text-subtle: #3f3f46;
     }
 
     * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
@@ -66,12 +98,14 @@ function getWebviewHtml(webview, fileName, filePath) {
       transition: transform 0.2s ease, opacity 0.2s ease;
     }
     .app.theater .topbar { position: absolute; top: 0; left: 0; right: 0; }
+    .app.theater.idle, .app.theater.idle video#vid { cursor: none; }
     .app.theater.idle .topbar { transform: translateY(-100%); opacity: 0; pointer-events: none; }
 
     .meta-left {
       display: flex; align-items: baseline; gap: 10px; min-width: 0; flex: 1; overflow: hidden;
     }
     .file-title {
+      flex: 0 1 auto; min-width: 48px;
       font-weight: 500; font-size: 13px; color: var(--text);
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
       letter-spacing: -0.01em;
@@ -79,7 +113,7 @@ function getWebviewHtml(webview, fileName, filePath) {
     .file-spec {
       font-family: var(--font-mono); font-size: 11px; color: var(--text-muted);
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-      flex-shrink: 1;
+      flex: 0 1000 auto; min-width: 0;
     }
 
     .top-actions {
@@ -98,22 +132,22 @@ function getWebviewHtml(webview, fileName, filePath) {
     }
     .btn:hover { background: var(--surface-hover); color: var(--text); }
     .btn:active { background: var(--surface-active); }
-    .btn:focus-visible { outline: 1.5px solid rgba(255,255,255,0.4); outline-offset: 1px; }
+    .btn:focus-visible { outline: 1.5px solid var(--focus); outline-offset: 1px; }
     .btn.icon { width: 28px; padding: 0; }
     .btn.primary {
-      background: var(--accent); color: #0b0b0d; font-weight: 600;
+      background: var(--accent); color: var(--accent-ink); font-weight: 600;
     }
-    .btn.primary:hover { background: #e4e4e7; color: #0b0b0d; }
+    .btn.primary:hover { background: var(--accent); color: var(--accent-ink); opacity: 0.86; }
     .btn.subtle-fill {
-      background: rgba(255, 255, 255, 0.06); color: var(--text);
+      background: rgba(var(--ink), 0.06); color: var(--text);
       border-color: var(--border);
     }
     .btn.subtle-fill:hover {
-      background: rgba(255, 255, 255, 0.11); border-color: var(--border-strong);
+      background: rgba(var(--ink), 0.11); border-color: var(--border-strong);
     }
     .btn.active {
-      background: rgba(255, 255, 255, 0.14); color: var(--text);
-      border-color: rgba(255, 255, 255, 0.22);
+      background: rgba(var(--ink), 0.14); color: var(--text);
+      border-color: rgba(var(--ink), 0.22);
     }
     .btn.mono { font-family: var(--font-mono); font-size: 11px; padding: 0 6px; }
     .btn svg {
@@ -136,7 +170,7 @@ function getWebviewHtml(webview, fileName, filePath) {
     video#vid {
       max-width: 100%; max-height: 100%; width: auto; height: auto;
       display: block; border-radius: 4px; background: #000;
-      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06);
+      box-shadow: 0 0 0 1px rgba(var(--ink), 0.06);
       cursor: pointer; outline: none;
     }
     .stage.fill-mode video#vid {
@@ -145,6 +179,9 @@ function getWebviewHtml(webview, fileName, filePath) {
     .app.theater video#vid { border-radius: 0; box-shadow: none; }
 
     /* Minimal Precision TikTok 9:16 Safe-Zone Guide */
+    #safeZoneOverlay, #loadingOverlay {
+      --ink: 255, 255, 255; --text: #f4f4f5; --text-muted: #a1a1aa;
+    }
     #safeZoneOverlay {
       position: absolute; pointer-events: none; display: none;
       overflow: hidden; border-radius: 4px; z-index: 10;
@@ -153,33 +190,33 @@ function getWebviewHtml(webview, fileName, filePath) {
     .sz-top {
       position: absolute; top: 0; left: 0; right: 0; height: 12.5%;
       background: rgba(0, 0, 0, 0.28);
-      border-bottom: 1px dashed rgba(255, 255, 255, 0.55);
+      border-bottom: 1px dashed rgba(var(--ink), 0.55);
       display: flex; align-items: flex-end; justify-content: center; padding-bottom: 4px;
     }
     .sz-right {
       position: absolute; top: 44%; right: 0; width: 16.5%; bottom: 18%;
       background: rgba(0, 0, 0, 0.24);
-      border-left: 1px dashed rgba(255, 255, 255, 0.5);
-      border-top: 1px dashed rgba(255, 255, 255, 0.5);
+      border-left: 1px dashed rgba(var(--ink), 0.5);
+      border-top: 1px dashed rgba(var(--ink), 0.5);
       display: flex; flex-direction: column; align-items: center; justify-content: space-evenly;
     }
     .sz-dot {
       width: 38%; aspect-ratio: 1; border-radius: 50%;
-      border: 1px solid rgba(255, 255, 255, 0.45);
+      border: 1px solid rgba(var(--ink), 0.45);
     }
     .sz-bottom {
       position: absolute; left: 0; right: 0; bottom: 0; height: 18%;
       background: rgba(0, 0, 0, 0.30);
-      border-top: 1px dashed rgba(255, 255, 255, 0.55);
+      border-top: 1px dashed rgba(var(--ink), 0.55);
       display: flex; align-items: flex-start; padding: 6px 8px;
     }
     .sz-safe {
       position: absolute; top: 12.5%; left: 4%; right: 17%; bottom: 18.5%;
-      border: 1px solid rgba(255, 255, 255, 0.35);
+      border: 1px solid rgba(var(--ink), 0.35);
     }
     .sz-lbl {
       font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.06em;
-      color: rgba(255, 255, 255, 0.8); text-transform: uppercase;
+      color: rgba(var(--ink), 0.8); text-transform: uppercase;
     }
 
     /* Quiet Monochrome HUD Toast */
@@ -187,7 +224,7 @@ function getWebviewHtml(webview, fileName, filePath) {
       position: absolute; top: 50%; left: 50%;
       transform: translate(-50%, -50%) scale(0.96);
       padding: 7px 14px; border-radius: 8px;
-      background: rgba(14, 14, 17, 0.88);
+      background: var(--surface);
       border: 1px solid var(--border-strong);
       backdrop-filter: blur(8px);
       color: var(--text); font-weight: 500; font-size: 12.5px;
@@ -206,7 +243,7 @@ function getWebviewHtml(webview, fileName, filePath) {
     #loadingOverlay.hidden { opacity: 0; pointer-events: none; }
     .spinner {
       width: 22px; height: 22px; border-radius: 50%;
-      border: 2px solid rgba(255, 255, 255, 0.14);
+      border: 2px solid rgba(var(--ink), 0.14);
       border-top-color: var(--text);
       animation: spin 0.7s linear infinite;
     }
@@ -262,7 +299,7 @@ function getWebviewHtml(webview, fileName, filePath) {
     }
     .sc-grid span { color: var(--text-muted); }
     kbd {
-      background: rgba(255, 255, 255, 0.06); border: 1px solid var(--border);
+      background: rgba(var(--ink), 0.06); border: 1px solid var(--border);
       border-radius: 4px; padding: 1px 5px; font-family: var(--font-mono); font-size: 10.5px;
       color: var(--text);
     }
@@ -281,23 +318,34 @@ function getWebviewHtml(webview, fileName, filePath) {
 
     /* Hairline Precision Scrubber */
     .scrub-wrap {
-      position: relative; height: 18px; display: flex; align-items: center;
-      cursor: pointer; margin-bottom: 4px;
+      position: relative; height: 22px; display: flex; align-items: center;
+      cursor: pointer; margin-bottom: 2px; outline: none;
     }
+    .scrub-wrap:focus-visible .scrub-track { box-shadow: 0 0 0 1.5px var(--focus); }
     .scrub-track {
-      position: relative; width: 100%; height: 3px; border-radius: 999px;
-      background: rgba(255, 255, 255, 0.14); transition: height 0.12s ease;
+      position: relative; width: 100%; height: 4px; border-radius: 999px;
+      background: rgba(var(--ink), 0.14); transition: height 0.12s ease;
     }
-    .scrub-wrap:hover .scrub-track, .scrub-wrap.dragging .scrub-track { height: 5px; }
+    .scrub-wrap:hover .scrub-track, .scrub-wrap.dragging .scrub-track { height: 7px; }
     .scrub-buf {
       position: absolute; left: 0; top: 0; bottom: 0; width: 0%;
-      background: rgba(255, 255, 255, 0.22); border-radius: 999px;
+      background: rgba(var(--ink), 0.22); border-radius: 999px;
     }
     .scrub-ab {
       position: absolute; top: -1px; bottom: -1px; display: none;
-      background: rgba(255, 255, 255, 0.34);
-      border-left: 1.5px solid #fff; border-right: 1.5px solid #fff;
+      background: repeating-linear-gradient(135deg, rgba(var(--ink), 0.42) 0 3px, rgba(var(--ink), 0.2) 3px 6px);
       pointer-events: none; z-index: 2;
+    }
+    .ab-mark {
+      position: absolute; top: 50%; width: 2px; height: 13px; border-radius: 1px;
+      background: var(--accent); transform: translate(-50%, -50%);
+      display: none; pointer-events: none; z-index: 5;
+    }
+    .ab-mark span {
+      position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%);
+      font-family: var(--font-mono); font-size: 9px; font-weight: 700; line-height: 1;
+      color: var(--accent-ink); background: var(--accent);
+      padding: 2px 3px; border-radius: 3px;
     }
     .scrub-fill {
       position: absolute; left: 0; top: 0; bottom: 0; width: 0%;
@@ -305,22 +353,27 @@ function getWebviewHtml(webview, fileName, filePath) {
     }
     .scrub-thumb {
       position: absolute; top: 50%; left: 0%;
-      width: 11px; height: 11px; border-radius: 50%;
-      background: #fff;
-      transform: translate(-50%, -50%) scale(0);
+      width: 12px; height: 12px; border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.25);
+      transform: translate(-50%, -50%) scale(0.6);
       transition: transform 0.12s ease; z-index: 4;
     }
     .scrub-wrap:hover .scrub-thumb, .scrub-wrap.dragging .scrub-thumb {
       transform: translate(-50%, -50%) scale(1);
     }
     #scrubTip {
-      position: absolute; bottom: 20px; left: 0; transform: translateX(-50%);
+      position: absolute; bottom: 22px; left: 0; transform: translateX(-50%);
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
       padding: 2px 6px; border-radius: 5px;
       background: var(--surface-solid); border: 1px solid var(--border-strong);
       color: var(--text); font-family: var(--font-mono); font-size: 10.5px;
       pointer-events: none; opacity: 0; white-space: nowrap; z-index: 15;
     }
     .scrub-wrap:hover #scrubTip, .scrub-wrap.dragging #scrubTip { opacity: 1; }
+    #scrubTip.has-preview { padding: 3px 3px 2px; }
+    #scrubPreview { display: none; border-radius: 3px; background: #000; }
+    #scrubTip.has-preview #scrubPreview { display: block; }
 
     /* Single-Row Controls */
     .controls-row {
@@ -351,31 +404,47 @@ function getWebviewHtml(webview, fileName, filePath) {
     }
     .vol-tick {
       position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
-      width: 1px; height: 9px; background: rgba(255, 255, 255, 0.35); pointer-events: none;
+      width: 1px; height: 9px; background: rgba(var(--ink), 0.35); pointer-events: none;
     }
     input[type="range"]#volSlider {
       -webkit-appearance: none; appearance: none; width: 100%; height: 3px;
-      background: rgba(255, 255, 255, 0.22); border-radius: 999px; outline: none; cursor: pointer;
+      background: rgba(var(--ink), 0.22); border-radius: 999px; outline: none; cursor: pointer;
     }
+    input[type="range"]#volSlider:focus-visible { box-shadow: 0 0 0 1.5px var(--focus); }
     input[type="range"]#volSlider::-webkit-slider-thumb {
       -webkit-appearance: none; appearance: none;
       width: 10px; height: 10px; border-radius: 50%;
-      background: #fff; cursor: pointer;
+      background: var(--accent); cursor: pointer;
     }
+    input[type="range"]#volSlider.boosted::-webkit-slider-thumb { background: var(--boost); }
     #volPct {
       font-family: var(--font-mono); font-size: 10.5px; min-width: 31px;
       color: var(--text-muted); text-align: right;
     }
-    #volPct.boosted { color: var(--text); font-weight: 600; }
+    #volPct.boosted { color: var(--boost); font-weight: 600; }
 
     select#speedSelect {
-      height: 28px; border-radius: 6px; padding: 0 5px;
+      -webkit-appearance: none; appearance: none;
+      height: 28px; min-width: 40px; border-radius: 6px; padding: 0 7px; text-align: center;
       background: transparent; color: var(--text-muted);
       border: 1px solid transparent;
       font-family: var(--font-mono); font-size: 11px; cursor: pointer; outline: none;
     }
     select#speedSelect:hover { background: var(--surface-hover); color: var(--text); }
-    select#speedSelect option { background: #141418; color: #f4f4f5; }
+    select#speedSelect:focus-visible { outline: 1.5px solid var(--focus); outline-offset: 1px; }
+    select#speedSelect.changed { color: var(--text); border-color: var(--border-strong); }
+    select#speedSelect option { background: var(--surface-solid); color: var(--text); }
+    .menu-item:focus-visible { outline: 1.5px solid var(--focus); outline-offset: -1px; }
+
+    /* Drag & drop a video onto the player to open it */
+    #dropHint {
+      position: absolute; inset: 10px; z-index: 50; display: none;
+      align-items: center; justify-content: center;
+      border: 1.5px dashed var(--border-strong); border-radius: 12px;
+      background: var(--surface); color: var(--text); font-size: 13px; font-weight: 500;
+      pointer-events: none;
+    }
+    .app.dragover #dropHint { display: flex; }
 
     /* ---------- TRUE CONTAINER RESPONSIVE BREAKPOINTS ---------- */
     /* Medium pane (< 780px): tuck secondary tools into ⋯ menu, hide frame counter */
@@ -407,9 +476,8 @@ function getWebviewHtml(webview, fileName, filePath) {
       </div>
 
       <div class="top-actions">
-        <button class="btn subtle-fill" id="btnOpenFile" title="Open video file from disk (Ctrl+Alt+V)">
+        <button class="btn icon" id="btnOpenFile" title="Open video file from disk (Ctrl+Alt+V)">
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor"><path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h2.8l1.4 1.5h4.8A1.5 1.5 0 0 1 14 6v5.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5z"/></svg>
-          <span class="lbl">Open file</span>
         </button>
         <button class="btn icon hide-xs" id="btnReload" title="Reload from disk (R)">
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor"><path d="M13.5 8a5.5 5.5 0 1 1-1.4-3.7L13.5 5.8"/><path d="M13.5 2.5v3.3h-3.3"/></svg>
@@ -502,12 +570,14 @@ function getWebviewHtml(webview, fileName, filePath) {
 
     <!-- SINGLE-ROW MINIMAL CONTROL DOCK -->
     <footer class="dock">
-      <div class="scrub-wrap" id="scrubWrap">
-        <div id="scrubTip">00:00</div>
+      <div class="scrub-wrap" id="scrubWrap" role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0">
+        <div id="scrubTip"><canvas id="scrubPreview" width="160" height="90"></canvas><span id="scrubTipText">00:00</span></div>
         <div class="scrub-track" id="scrubTrack">
           <div class="scrub-buf" id="scrubBuf"></div>
           <div class="scrub-ab" id="scrubAb"></div>
           <div class="scrub-fill" id="scrubFill"></div>
+          <div class="ab-mark" id="abMarkA"><span>A</span></div>
+          <div class="ab-mark" id="abMarkB"><span>B</span></div>
           <div class="scrub-thumb" id="scrubThumb"></div>
         </div>
       </div>
@@ -584,6 +654,7 @@ function getWebviewHtml(webview, fileName, filePath) {
         </div>
       </div>
     </footer>
+    <div id="dropHint">Drop a video file to open it</div>
   </div>
 
   <script nonce="${nonce}">
@@ -610,6 +681,11 @@ function getWebviewHtml(webview, fileName, filePath) {
       const scrubFill = document.getElementById('scrubFill');
       const scrubThumb = document.getElementById('scrubThumb');
       const scrubTip = document.getElementById('scrubTip');
+      const scrubTipText = document.getElementById('scrubTipText');
+      const scrubPreview = document.getElementById('scrubPreview');
+      const previewCtx = scrubPreview.getContext('2d');
+      const abMarkA = document.getElementById('abMarkA');
+      const abMarkB = document.getElementById('abMarkB');
 
       const btnPlay = document.getElementById('btnPlay');
       const iconPlay = document.getElementById('iconPlay');
@@ -638,6 +714,28 @@ function getWebviewHtml(webview, fileName, filePath) {
       const miTheater = document.getElementById('miTheater');
 
       let fps = 30;
+      const speeds = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2];
+      let resumeTime = 0;
+      let prefsApplied = false;
+
+      // Remember position (per file) and volume/speed (global) in the extension host.
+      let persistTimer = null;
+      function persistNow() {
+        clearTimeout(persistTimer);
+        persistTimer = null;
+        if (!vid.duration) return;
+        vscode.postMessage({
+          type: 'persist',
+          time: effectiveTime(),
+          duration: vid.duration,
+          volume: Number(volSlider.value),
+          rate: vid.playbackRate || 1,
+        });
+      }
+      function schedulePersist() {
+        if (persistTimer) return;
+        persistTimer = setTimeout(persistNow, 1500);
+      }
       let loopA = null;
       let loopB = null;
       let isDragging = false;
@@ -645,6 +743,12 @@ function getWebviewHtml(webview, fileName, filePath) {
       let idleTimer = null;
       let savedVolume = 100;
       let pendingSeekTime = null;
+      // Seek coalescing: Chromium aborts and restarts decoding on every new
+      // currentTime assignment, so a flood of seeks (scrub drag, key repeat)
+      // never lets any of them finish. Keep at most one seek in flight and
+      // remember only the latest requested target.
+      let seekTarget = null;   // latest requested time, null when idle
+      let seekQueued = false;  // a newer target is waiting for 'seeked'
       let shouldAutoPlay = false;
 
       let audioCtx = null;
@@ -672,6 +776,11 @@ function getWebviewHtml(webview, fileName, filePath) {
         volSlider.value = String(clamped);
         volPct.textContent = clamped + '%';
         volPct.classList.toggle('boosted', clamped > 100);
+        volSlider.classList.toggle('boosted', clamped > 100);
+        const basePct = Math.min(clamped, 100) / 2;
+        const boostPct = clamped / 2;
+        volSlider.style.background = 'linear-gradient(to right, var(--accent) 0 ' + basePct + '%, var(--boost) ' + basePct + '% ' + boostPct + '%, rgba(var(--ink), 0.22) ' + boostPct + '% 100%)';
+        volSlider.setAttribute('aria-valuetext', clamped + '%');
         if (clamped > 0) savedVolume = clamped;
         vid.muted = clamped === 0;
         const muted = vid.muted || clamped === 0;
@@ -693,6 +802,7 @@ function getWebviewHtml(webview, fileName, filePath) {
           }
           vid.volume = clamped / 100;
         }
+        schedulePersist();
       }
 
       function showHud(text) {
@@ -744,6 +854,10 @@ function getWebviewHtml(webview, fileName, filePath) {
         const dur = vid.duration || 0;
         miLoopA.classList.toggle('active', loopA !== null);
         miLoopB.classList.toggle('active', loopB !== null);
+        abMarkA.style.display = dur > 0 && loopA !== null ? 'block' : 'none';
+        abMarkB.style.display = dur > 0 && loopB !== null ? 'block' : 'none';
+        if (dur > 0 && loopA !== null) abMarkA.style.left = ((loopA / dur) * 100) + '%';
+        if (dur > 0 && loopB !== null) abMarkB.style.left = ((loopB / dur) * 100) + '%';
         if (dur > 0 && loopA !== null && loopB !== null && loopB > loopA) {
           scrubAb.style.display = 'block';
           scrubAb.style.left = ((loopA / dur) * 100) + '%';
@@ -753,13 +867,29 @@ function getWebviewHtml(webview, fileName, filePath) {
         }
       }
 
+      function requestSeek(t) {
+        const dur = vid.duration || 0;
+        if (!dur) return;
+        seekTarget = Math.max(0, Math.min(dur, t));
+        if (vid.seeking) { seekQueued = true; return; }
+        seekQueued = false;
+        vid.currentTime = seekTarget;
+      }
+
+      function effectiveTime() {
+        return seekTarget !== null ? seekTarget : (vid.currentTime || 0);
+      }
+
       function updateTimeline() {
         const dur = vid.duration || 0;
-        const cur = vid.currentTime || 0;
+        const cur = effectiveTime();
         const paused = vid.paused || vid.ended;
         curTimeEl.textContent = fmtTime(cur, paused && dur > 0);
         durTimeEl.textContent = fmtTime(dur, false);
         frameCounterEl.textContent = dur > 0 ? ('F' + Math.round(cur * fps)) : '';
+        scrubWrap.setAttribute('aria-valuemax', String(Math.round(dur)));
+        scrubWrap.setAttribute('aria-valuenow', String(Math.round(cur)));
+        scrubWrap.setAttribute('aria-valuetext', fmtTime(cur, false) + ' of ' + fmtTime(dur, false));
         if (!isDragging && dur > 0) {
           const pct = Math.max(0, Math.min(100, (cur / dur) * 100));
           scrubFill.style.width = pct + '%';
@@ -790,7 +920,7 @@ function getWebviewHtml(webview, fileName, filePath) {
 
       function seekBy(deltaSec, label) {
         if (!vid.duration) return;
-        vid.currentTime = Math.max(0, Math.min(vid.duration, vid.currentTime + deltaSec));
+        requestSeek(effectiveTime() + deltaSec);
         updateTimeline();
         if (label) showHud(label);
       }
@@ -799,8 +929,8 @@ function getWebviewHtml(webview, fileName, filePath) {
         if (!vid.duration) return;
         if (!vid.paused) vid.pause();
         const step = 1 / Math.max(1, fps);
-        const nextF = Math.max(0, Math.round(vid.currentTime * fps) + dir);
-        vid.currentTime = Math.min(vid.duration, nextF * step + 0.0005);
+        const nextF = Math.max(0, Math.round(effectiveTime() * fps) + dir);
+        requestSeek(nextF * step + 0.0005);
         updatePlayState();
         updateTimeline();
         showHud((dir > 0 ? '+1F' : '-1F') + ' · F' + nextF);
@@ -902,19 +1032,76 @@ function getWebviewHtml(webview, fileName, filePath) {
       }
       requestAnimationFrame(rafTick);
 
+      // Hover thumbnail preview: a second muted <video> on the same stream.
+      const pv = document.createElement('video');
+      pv.muted = true;
+      pv.preload = 'auto';
+      pv.crossOrigin = 'anonymous';
+      pv.playsInline = true;
+      let pvReady = false;
+      let pvTarget = null;
+      let pvQueued = false;
+      let pvActive = false;
+      // Pre-rendered contact sheet from ffmpeg: instant previews once loaded.
+      let sheet = null; // { img, cols, count, interval, tw, th }
+      let lastSheetIdx = -1;
+
+      function drawSheet(t) {
+        const idx = Math.max(0, Math.min(sheet.count - 1, Math.floor(t / sheet.interval)));
+        if (idx === lastSheetIdx && scrubTip.classList.contains('has-preview')) return;
+        lastSheetIdx = idx;
+        const sx = (idx % sheet.cols) * sheet.tw;
+        const sy = Math.floor(idx / sheet.cols) * sheet.th;
+        previewCtx.drawImage(sheet.img, sx, sy, sheet.tw, sheet.th, 0, 0, scrubPreview.width, scrubPreview.height);
+        scrubTip.classList.add('has-preview');
+      }
+
+      function sizePreview() {
+        const vw = vid.videoWidth || 16, vh = vid.videoHeight || 9;
+        let w = 160, h = Math.round(160 * vh / vw);
+        if (h > 120) { h = 120; w = Math.round(120 * vw / vh); }
+        scrubPreview.width = w;
+        scrubPreview.height = h;
+      }
+      function requestPreview(t) {
+        if (sheet) { drawSheet(t); return; }
+        if (!pvReady) return;
+        pvTarget = t;
+        if (pv.seeking) { pvQueued = true; return; }
+        pvQueued = false;
+        pv.currentTime = t;
+      }
+      pv.addEventListener('loadedmetadata', () => { pvReady = true; sizePreview(); });
+      pv.addEventListener('seeked', () => {
+        if (pvQueued && pvTarget !== null) { pvQueued = false; pv.currentTime = pvTarget; return; }
+        if (!pvActive) return;
+        try {
+          previewCtx.drawImage(pv, 0, 0, scrubPreview.width, scrubPreview.height);
+          scrubTip.classList.add('has-preview');
+        } catch { /* ignore */ }
+      });
+      scrubWrap.addEventListener('pointerenter', () => { pvActive = true; });
+      scrubWrap.addEventListener('pointerleave', () => {
+        pvActive = false;
+        lastSheetIdx = -1;
+        scrubTip.classList.remove('has-preview');
+      });
+
       // Scrubber
       function scrubFromX(clientX, commit) {
         const rect = scrubTrack.getBoundingClientRect();
         const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
         const dur = vid.duration || 0;
         const target = ratio * dur;
-        const tipX = Math.max(24, Math.min(rect.width - 24, ratio * rect.width));
+        const half = scrubTip.classList.contains('has-preview') ? (scrubPreview.width / 2 + 4) : 24;
+        const tipX = Math.max(half, Math.min(rect.width - half, ratio * rect.width));
         scrubTip.style.left = tipX + 'px';
-        scrubTip.textContent = fmtTime(target, false);
+        scrubTipText.textContent = fmtTime(target, false);
+        if (dur > 0) requestPreview(target);
         if (commit && dur > 0) {
           scrubFill.style.width = (ratio * 100) + '%';
           scrubThumb.style.left = (ratio * 100) + '%';
-          vid.currentTime = target;
+          requestSeek(target);
           curTimeEl.textContent = fmtTime(target, vid.paused);
         }
       }
@@ -931,14 +1118,60 @@ function getWebviewHtml(webview, fileName, filePath) {
         scrubWrap.classList.remove('dragging');
         scrubFromX(e.clientX, true);
       });
+      scrubWrap.addEventListener('keydown', (e) => {
+        if (e.key === 'Home') { e.preventDefault(); e.stopPropagation(); requestSeek(0); updateTimeline(); }
+        else if (e.key === 'End') { e.preventDefault(); e.stopPropagation(); requestSeek(vid.duration || 0); updateTimeline(); }
+      });
 
       // Video events
-      vid.addEventListener('click', () => { closePopovers(); togglePlay(); });
-      vid.addEventListener('dblclick', toggleTheater);
-      vid.addEventListener('play', updatePlayState);
-      vid.addEventListener('pause', () => { updatePlayState(); updateTimeline(); });
+      // A double-click fires two 'click's first; wait briefly so it toggles
+      // theater mode without also pausing and resuming playback.
+      let clickTimer = null;
+      vid.addEventListener('click', () => {
+        closePopovers();
+        clearTimeout(clickTimer);
+        clickTimer = setTimeout(() => { clickTimer = null; togglePlay(); }, 220);
+      });
+      vid.addEventListener('dblclick', () => {
+        clearTimeout(clickTimer);
+        clickTimer = null;
+        toggleTheater();
+      });
+      vid.addEventListener('play', () => {
+        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+        updatePlayState();
+      });
+      vid.addEventListener('pause', () => { updatePlayState(); updateTimeline(); persistNow(); });
       vid.addEventListener('ended', updatePlayState);
-      vid.addEventListener('timeupdate', updateTimeline);
+      vid.addEventListener('timeupdate', () => { updateTimeline(); if (!vid.paused) schedulePersist(); });
+      vid.addEventListener('seeked', () => {
+        if (seekQueued && seekTarget !== null) {
+          seekQueued = false;
+          vid.currentTime = seekTarget;
+          return;
+        }
+        seekTarget = null;
+        loadingOverlay.classList.add('hidden');
+        updateTimeline();
+        schedulePersist();
+      });
+      document.addEventListener('visibilitychange', () => { if (document.hidden) persistNow(); });
+      window.addEventListener('pagehide', persistNow);
+      let waitTimer = null;
+      vid.addEventListener('waiting', () => {
+        // Only show the spinner if buffering takes noticeably long.
+        clearTimeout(waitTimer);
+        waitTimer = setTimeout(() => {
+          if (vid.seeking || vid.readyState < 3) {
+            loadingText.textContent = 'Buffering...';
+            loadingOverlay.classList.remove('hidden');
+          }
+        }, 350);
+      });
+      ['playing', 'canplay', 'seeked'].forEach((ev) => vid.addEventListener(ev, () => {
+        clearTimeout(waitTimer);
+        if (vid.readyState >= 3) loadingOverlay.classList.add('hidden');
+      }));
       vid.addEventListener('progress', updateTimeline);
       vid.addEventListener('loadedmetadata', () => {
         loadingOverlay.classList.add('hidden');
@@ -946,7 +1179,12 @@ function getWebviewHtml(webview, fileName, filePath) {
         if (pendingSeekTime !== null && Number.isFinite(pendingSeekTime)) {
           vid.currentTime = Math.min(vid.duration || 0, Math.max(0, pendingSeekTime));
           pendingSeekTime = null;
+        } else if (resumeTime > 0 && resumeTime < (vid.duration || 0) - 2) {
+          vid.currentTime = resumeTime;
+          showHud('Resumed at ' + fmtTime(resumeTime, false));
         }
+        resumeTime = 0;
+        sizePreview();
         updateTimeline();
         syncSafeZoneRect();
         if (shouldAutoPlay) {
@@ -999,10 +1237,15 @@ function getWebviewHtml(webview, fileName, filePath) {
         }
       });
 
-      speedSelect.addEventListener('change', () => {
-        vid.playbackRate = Number(speedSelect.value);
-        showHud(speedSelect.value + '×');
-      });
+      function applySpeed(rate, hud) {
+        const r = speeds.includes(Number(rate)) ? Number(rate) : 1;
+        speedSelect.value = String(r);
+        vid.playbackRate = r;
+        speedSelect.classList.toggle('changed', r !== 1);
+        if (hud) showHud(r + '×');
+        schedulePersist();
+      }
+      speedSelect.addEventListener('change', () => applySpeed(speedSelect.value, true));
 
       btnLoop.addEventListener('click', toggleLoop);
       btnSafeZone.addEventListener('click', toggleSafeZone);
@@ -1059,7 +1302,6 @@ function getWebviewHtml(webview, fileName, filePath) {
       }
       window.addEventListener('resize', syncSafeZoneRect);
 
-      const speeds = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2];
       window.addEventListener('keydown', (e) => {
         if (e.ctrlKey || e.metaKey || e.altKey) return;
         const k = e.key.toLowerCase();
@@ -1087,11 +1329,11 @@ function getWebviewHtml(webview, fileName, filePath) {
         else if (e.key === '?') { e.preventDefault(); shortcutsModal.classList.toggle('show'); }
         else if (e.key === '[') {
           const idx = Math.max(0, speeds.indexOf(Number(speedSelect.value)) - 1);
-          speedSelect.value = String(speeds[idx]); vid.playbackRate = speeds[idx]; showHud(speeds[idx] + '×');
+          applySpeed(speeds[idx], true);
         }
         else if (e.key === ']') {
           const idx = Math.min(speeds.length - 1, speeds.indexOf(Number(speedSelect.value)) + 1);
-          speedSelect.value = String(speeds[idx]); vid.playbackRate = speeds[idx]; showHud(speeds[idx] + '×');
+          applySpeed(speeds[idx], true);
         }
       });
 
@@ -1114,19 +1356,117 @@ function getWebviewHtml(webview, fileName, filePath) {
             else if (msg.transcodedMode === 'full-transcode') parts.push('H.264/MP3');
             else parts.push((info.audioCodec || 'MP3').toUpperCase());
           }
+          if (msg.transcodedMode === 'seek-proxy') parts.push('Seek-optimized');
           const sz = fmtBytes(info.size);
           if (sz) parts.push(sz);
           fileSpec.textContent = parts.join(' · ');
+          fileSpec.title = parts.join(' · ');
 
+          if (msg.swap) {
+            // Hot-swap to the seek-optimized copy: keep position and play state.
+            if (!vid.duration) return;
+            pendingSeekTime = effectiveTime();
+            shouldAutoPlay = !vid.paused && !vid.ended;
+            resumeTime = 0;
+            errorBox.classList.remove('show');
+            seekTarget = null;
+            seekQueued = false;
+            vid.src = msg.src;
+            vid.load();
+            vid.playbackRate = Number(speedSelect.value) || 1;
+            showHud('Seeking optimized');
+            return;
+          }
           pendingSeekTime = typeof msg.preserveTime === 'number' ? msg.preserveTime : null;
+          resumeTime = typeof msg.resumeTime === 'number' ? msg.resumeTime : 0;
+          if (!prefsApplied && msg.prefs) {
+            prefsApplied = true;
+            if (typeof msg.prefs.volume === 'number') applyVolume(msg.prefs.volume);
+            if (typeof msg.prefs.rate === 'number') applySpeed(msg.prefs.rate, false);
+          }
           shouldAutoPlay = !!msg.autoPlay;
           errorBox.classList.remove('show');
+          seekTarget = null;
+          seekQueued = false;
           vid.src = msg.src;
           vid.load();
+          vid.playbackRate = Number(speedSelect.value) || 1;
+          pvReady = false;
+          sheet = null;
+          lastSheetIdx = -1;
+          scrubTip.classList.remove('has-preview');
+          pv.src = msg.src;
+          pv.load();
+        } else if (msg.type === 'optimizing') {
+          const base = fileSpec.textContent.replace(/ · Optimizing seek…$/, '');
+          fileSpec.textContent = msg.on ? base + ' · Optimizing seek…' : base;
+        } else if (msg.type === 'thumbs') {
+          const img = new Image();
+          img.crossOrigin = 'anonymous';
+          img.onload = () => {
+            sheet = { img, cols: msg.cols, count: msg.count, interval: msg.interval, tw: msg.tw, th: msg.th };
+            scrubPreview.width = msg.tw;
+            scrubPreview.height = msg.th;
+            lastSheetIdx = -1;
+            // The live fallback decoder is no longer needed.
+            pv.removeAttribute('src');
+            pv.load();
+            pvReady = false;
+          };
+          img.src = msg.src;
         } else if (msg.type === 'snapshotSaved') {
           showHud('Saved ' + msg.fileName);
         }
       });
+
+      // Drag & drop (VS Code needs Shift held while dropping into a webview).
+      let dragDepth = 0;
+      const isFileDrag = (e) => {
+        const t = e.dataTransfer && e.dataTransfer.types ? Array.from(e.dataTransfer.types) : [];
+        return t.includes('Files') || t.includes('text/uri-list') || t.includes('application/vnd.code.uri-list');
+      };
+      app.addEventListener('dragenter', (e) => {
+        if (!isFileDrag(e)) return;
+        e.preventDefault();
+        dragDepth++;
+        app.classList.add('dragover');
+      });
+      app.addEventListener('dragover', (e) => {
+        if (!isFileDrag(e)) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'copy';
+      });
+      app.addEventListener('dragleave', () => {
+        dragDepth = Math.max(0, dragDepth - 1);
+        if (dragDepth === 0) app.classList.remove('dragover');
+      });
+      app.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dragDepth = 0;
+        app.classList.remove('dragover');
+        const dt = e.dataTransfer;
+        if (!dt) return;
+        let uris = [];
+        const codeList = dt.getData('application/vnd.code.uri-list');
+        if (codeList) {
+          try { uris = JSON.parse(codeList); } catch { uris = codeList.split(/\\r?\\n/); }
+        }
+        if (!uris.length) {
+          uris = (dt.getData('text/uri-list') || '').split(/\\r?\\n/).filter((l) => l && !l.startsWith('#'));
+        }
+        if (!uris.length && dt.files) {
+          uris = Array.from(dt.files).map((f) => f.path).filter(Boolean);
+        }
+        if (uris.length) vscode.postMessage({ type: 'openUris', uris: uris.map(String) });
+        else showHud('Hold Shift while dropping into VS Code');
+      });
+
+      // Icon-only buttons: expose their tooltip as the accessible name.
+      document.querySelectorAll('button[title]').forEach((b) => {
+        if (!b.getAttribute('aria-label')) b.setAttribute('aria-label', b.getAttribute('title'));
+      });
+      speedSelect.setAttribute('aria-label', 'Playback speed');
+      volSlider.setAttribute('aria-label', 'Volume');
 
       vscode.postMessage({ type: 'ready' });
     })();
