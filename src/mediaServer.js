@@ -10,6 +10,16 @@ const { spawn, execFile } = require('node:child_process');
 const CACHE_DIR = path.join(os.tmpdir(), 'reelpane-cache');
 const MAX_CACHE_BYTES = 1500 * 1024 * 1024; // 1.5 GB auto-prune cap
 
+// Every container ffmpeg can read that people actually keep video in. Anything the editor's
+// Chromium cannot play natively is converted (audio remux or full H.264/MP3 transcode).
+const VIDEO_EXTENSIONS = [
+  'mp4', 'm4v', 'webm', 'mov', 'qt', 'mkv', 'mk3d', 'avi', 'divx', 'ogv', 'ogm', 'ogg', 'flv', 'f4v',
+  'wmv', 'asf', 'wtv', 'dvr-ms', 'mpg', 'mpeg', 'mpe', 'm1v', 'm2v', 'mpv', 'vob', 'ts', 'mts', 'm2ts', 'm2t', 'tod', 'mod',
+  '3gp', '3g2', 'rm', 'rmvb', 'mxf', 'dv', 'nut', 'nsv', 'amv', 'y4m', 'ivf', 'h264', '264', 'h265', '265', 'hevc', 'obu',
+];
+// Extensions other kinds of files also use (TypeScript .ts, tracker modules .mod, Ogg audio):
+// ReelPane must not become their default editor; they open via "Open with ReelPane" / drag & drop.
+const SHARED_EXTENSIONS = new Set(['ts', 'mod', 'ogg', 'tod']);
 const MIME_MAP = {
   '.mp4': 'video/mp4',
   '.m4v': 'video/mp4',
@@ -25,6 +35,9 @@ const MIME_MAP = {
 const NATIVE_AUDIO_CODECS = new Set(['mp3', 'opus', 'vorbis', 'flac', 'pcm_s16le', 'pcm_s24le', 'pcm_f32le', 'pcm_u8']);
 const NATIVE_VIDEO_CODECS = new Set(['h264', 'vp8', 'vp9', 'av1', 'theora']);
 const NATIVE_CONTAINERS = new Set(['.mp4', '.m4v', '.webm', '.ogv']);
+// Chromium decodes 8-bit 4:2:0 only; 10-bit, 4:2:2 and 4:4:4 streams (common from cameras and
+// screen recorders) load but show a black picture or fail, so they are transcoded too.
+const NATIVE_PIX_FMTS = new Set(['yuv420p', 'yuvj420p', 'nv12', '']);
 
 function findBinary(binName, customPath) {
   if (customPath && fs.existsSync(customPath)) return customPath;
@@ -80,7 +93,7 @@ function probeMedia(filePath, ffprobeBin) {
   return new Promise((resolve) => {
     const args = [
       '-v', 'error',
-      '-show_entries', 'format=duration,size,bit_rate,format_name:stream=index,codec_type,codec_name,width,height,r_frame_rate,avg_frame_rate,sample_rate,channels,bit_rate',
+      '-show_entries', 'format=duration,size,bit_rate,format_name:stream=index,codec_type,codec_name,profile,pix_fmt,width,height,r_frame_rate,avg_frame_rate,sample_rate,channels,bit_rate',
       '-of', 'json',
       filePath,
     ];
@@ -116,6 +129,7 @@ function probeMedia(filePath, ffprobeBin) {
           duration: Number(fmt.duration || (v && v.duration) || 0),
           size: Number(fmt.size || 0),
           videoCodec: v ? String(v.codec_name || '').toLowerCase() : '',
+          pixFmt: v ? String(v.pix_fmt || '').toLowerCase() : '',
           audioCodec: a ? String(a.codec_name || '').toLowerCase() : '',
           sampleRate: a ? Number(a.sample_rate || 0) : 0,
           channels: a ? Number(a.channels || 0) : 0,
@@ -464,9 +478,12 @@ class LocalMediaServer {
     let transcodedMode = 'native'; // 'native' | 'audio-remux' | 'full-transcode'
 
     const audioOk = !info.hasAudio || NATIVE_AUDIO_CODECS.has(info.audioCodec);
-    const videoOk = !info.videoCodec || NATIVE_VIDEO_CODECS.has(info.videoCodec);
+    const videoOk = !info.videoCodec || (NATIVE_VIDEO_CODECS.has(info.videoCodec) && NATIVE_PIX_FMTS.has(info.pixFmt || ''));
     const containerOk = NATIVE_CONTAINERS.has(ext);
-    const needConvert = opts.autoTranscodeAudio !== false && info.probed && (!audioOk || !videoOk || !containerOk);
+    // forceTranscode: the webview could not play the file it was given (an unusual profile,
+    // a broken index...), so make a clean H.264/MP3 copy whatever the probe said.
+    const force = opts.forceTranscode === true;
+    const needConvert = force || (opts.autoTranscodeAudio !== false && info.probed && (!audioOk || !videoOk || !containerOk));
     const cachedSeek = seekProxyPath(filePath, stat);
 
     if (opts.optimizeSeeking !== false && fs.existsSync(cachedSeek) && fs.statSync(cachedSeek).size > 1024) {
@@ -475,7 +492,7 @@ class LocalMediaServer {
       transcodedMode = 'seek-proxy';
     } else if (needConvert) {
       fs.mkdirSync(CACHE_DIR, { recursive: true });
-      const mode = (videoOk && (!info.videoCodec || info.videoCodec === 'h264')) ? 'audio-remux' : 'full-transcode';
+      const mode = !force && (videoOk && (!info.videoCodec || info.videoCodec === 'h264')) ? 'audio-remux' : 'full-transcode';
       // v2 for full transcodes: denser keyframes (faster seeking) than v1 outputs.
       const cacheVer = mode === 'full-transcode' ? 'v2' : 'v1';
       const hash = crypto.createHash('sha1').update(`${filePath}|${stat.size}|${stat.mtimeMs}|${cacheVer}`).digest('hex').slice(0, 16);
@@ -506,8 +523,9 @@ class LocalMediaServer {
                 tmpOut,
               ]
             : [
-                '-y', '-v', 'error', '-i', filePath,
+                '-y', '-v', 'error', '-fflags', '+genpts', '-i', filePath,
                 '-map', '0:v:0', '-map', '0:a:0?',
+                '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2',
                 '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p',
                 '-g', gop, '-keyint_min', gop, '-sc_threshold', '0',
                 '-c:a', 'libmp3lame', '-b:a', '192k', '-ar', '48000', '-ac', '2',
@@ -550,11 +568,13 @@ class LocalMediaServer {
       }
     }
 
-    const id = crypto.createHash('sha1').update(`${filePath}|${stat.mtimeMs}`).digest('hex').slice(0, 16);
+    // The play mode is part of the id and URL: a converted copy must never share a URL (and so a
+    // media-cache entry) with the original file the player just failed on.
+    const id = crypto.createHash('sha1').update(`${filePath}|${stat.mtimeMs}|${transcodedMode}`).digest('hex').slice(0, 16);
     this.registry.set(id, { playPath, origPath: filePath, mime: playMime });
-    const streamUrl = `http://127.0.0.1:${this.port}/video?id=${id}&token=${this.token}&v=${Math.floor(stat.mtimeMs)}-${stat.size}`;
+    const streamUrl = `http://127.0.0.1:${this.port}/video?id=${id}&token=${this.token}&v=${Math.floor(stat.mtimeMs)}-${stat.size}-${transcodedMode}`;
     return { streamUrl, info, transcodedMode, port: this.port };
   }
 }
 
-module.exports = { LocalMediaServer, clearCacheDir, findBinary };
+module.exports = { LocalMediaServer, clearCacheDir, findBinary, VIDEO_EXTENSIONS, SHARED_EXTENSIONS };

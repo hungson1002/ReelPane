@@ -24,7 +24,8 @@ Designed in matte obsidian monochrome with container-query breakpoints, the inte
 
 - **Reliable native audio** — automatically detects AAC, AC3, FLAC, or unsupported containers (`MOV`, `MKV`, `AVI`, `FLV`) via `ffprobe` and remuxes audio to MP3 while keeping video frames untouched (`-c:v copy` whenever H.264/VP9/AV1).
 - **Local Range streaming** — serves files with authenticated `206 Partial Content` byte ranges for instant seeking across multi-gigabyte clips without blocking the extension host.
-- **Open from anywhere** — launch via the **Open Video** status bar button, `Ctrl+Alt+V`, Command Palette (`ReelPane: Open Video File...`), Explorer context menu, or clicking any supported video file (`.mp4`, `.webm`, `.mov`, `.mkv`, `.m4v`, `.avi`, `.ogv`, `.flv`).
+- **Every video format** — MP4, MKV, MOV, WEBM, AVI, WMV, MPG/MPEG, VOB, MPEG-TS, 3GP, RM/RMVB, MXF, FLV, OGV and more, including HEVC and 10-bit video. Anything the editor cannot decode is converted to H.264/MP3 with ffmpeg (cached), and if playback still fails ReelPane converts the file automatically and resumes. `.ts`, `.mod`, `.ogg` and `.tod` open via **Open with ReelPane**, since other file types share them.
+- **Open from anywhere** — launch via the **Open Video** status bar button, `Ctrl+Alt+V`, Command Palette (`ReelPane: Open Video File...`), Explorer context menu, or clicking any video file.
 - **Frame-accurate inspection** — step backward or forward by individual frames (`,` / `.`), view live `HH:MM:SS.mmm` timecode and exact frame index (`F126`).
 - **200% volume boost** — push quiet dialogue or mixes up to `200%` using Web Audio API gain amplification (double-click the slider to snap back to `100%`).
 - **A–B segment looping & 9:16 guide** — loop continuous review ranges (`A` / `B` / `Esc`) and toggle a precision TikTok/Reels `9:16` UI safe-zone overlay (`T`).

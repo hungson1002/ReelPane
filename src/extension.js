@@ -3,11 +3,10 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const vscode = require('vscode');
-const { LocalMediaServer, clearCacheDir } = require('./mediaServer');
+const { LocalMediaServer, clearCacheDir, VIDEO_EXTENSIONS } = require('./mediaServer');
 const { getWebviewHtml } = require('./webviewHtml');
 
 const VIEW_TYPE = 'reelpane.player';
-const VIDEO_EXTENSIONS = ['mp4', 'webm', 'mov', 'mkv', 'm4v', 'avi', 'ogv', 'flv'];
 const POSITIONS_KEY = 'reelpane.positions';
 const PREFS_KEY = 'reelpane.prefs';
 const MAX_REMEMBERED = 200;
@@ -83,7 +82,8 @@ class ReelPaneEditorProvider {
       }
     };
 
-    const loadVideo = async (preserveTime = null) => {
+    let forced = false;
+    const loadVideo = async (preserveTime = null, forceTranscode = false) => {
       if (disposed) return;
       if (!fs.existsSync(filePath)) {
         post({ type: 'status', text: 'File not found: ' + fileName });
@@ -101,7 +101,7 @@ class ReelPaneEditorProvider {
       try {
         const result = await this.mediaServer.prepareMedia(
           filePath,
-          { autoTranscodeAudio, ffmpegPath, optimizeSeeking },
+          { autoTranscodeAudio, ffmpegPath, optimizeSeeking, forceTranscode: forceTranscode || forced },
           (statusMsg) => post({ type: 'status', text: statusMsg })
         );
         if (disposed) return;
@@ -154,6 +154,16 @@ class ReelPaneEditorProvider {
         case 'ready':
           await loadVideo(null);
           break;
+        case 'playbackFailed':
+          // The editor's player could not decode what it was given: convert once, then give up.
+          if (forced) {
+            post({ type: 'failed', text: 'This file could not be played, even after converting it with ffmpeg.' });
+            break;
+          }
+          forced = true;
+          post({ type: 'status', text: 'Converting to a playable format...' });
+          await loadVideo(typeof msg.currentTime === 'number' ? msg.currentTime : 0, true);
+          break;
         case 'reload':
           await loadVideo(typeof msg.currentTime === 'number' ? msg.currentTime : 0);
           break;
@@ -183,7 +193,7 @@ class ReelPaneEditorProvider {
             await vscode.commands.executeCommand('vscode.openWith', uri, VIEW_TYPE);
             opened++;
           }
-          if (!opened) vscode.window.showWarningMessage('ReelPane: drop a video file (' + VIDEO_EXTENSIONS.join(', ') + ').');
+          if (!opened) vscode.window.showWarningMessage('ReelPane: drop a video file (MP4, MKV, MOV, WEBM, AVI, WMV, MPG, TS...).');
           break;
         }
         case 'clearCache':
@@ -262,7 +272,7 @@ function activate(context) {
         canSelectMany: true,
         defaultUri: startDir ? vscode.Uri.file(startDir) : undefined,
         filters: {
-          'Video Files (MP4, MOV, MKV, WEBM, AVI...)': VIDEO_EXTENSIONS,
+          'Video Files (MP4, MKV, MOV, WEBM, AVI, WMV, MPG, TS...)': VIDEO_EXTENSIONS,
           'All Files': ['*'],
         },
       });

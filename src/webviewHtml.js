@@ -743,6 +743,7 @@ function getWebviewHtml(webview, fileName, filePath) {
       let idleTimer = null;
       let savedVolume = 100;
       let pendingSeekTime = null;
+      let expectVideo = false;
       // Seek coalescing: Chromium aborts and restarts decoding on every new
       // currentTime assignment, so a flood of seeks (scrub drag, key repeat)
       // never lets any of them finish. Keep at most one seek in flight and
@@ -1174,6 +1175,8 @@ function getWebviewHtml(webview, fileName, filePath) {
       }));
       vid.addEventListener('progress', updateTimeline);
       vid.addEventListener('loadedmetadata', () => {
+        // Audio decoded but the picture did not (an unsupported video codec): convert instead.
+        if (expectVideo && !vid.videoWidth && playbackFailed()) return;
         loadingOverlay.classList.add('hidden');
         errorBox.classList.remove('show');
         if (pendingSeekTime !== null && Number.isFinite(pendingSeekTime)) {
@@ -1192,11 +1195,28 @@ function getWebviewHtml(webview, fileName, filePath) {
           vid.play().catch(() => {});
         }
       });
-      vid.addEventListener('error', () => {
+      // A file the editor's Chromium cannot decode: ask the extension to convert it with ffmpeg
+      // (once). Only when that also fails is the error box shown.
+      let askedConvert = false;
+      function playbackFailed() {
+        if (askedConvert) return false;
+        askedConvert = true;
+        errorBox.classList.remove('show');
+        loadingText.textContent = 'Converting to a playable format...';
+        loadingOverlay.classList.remove('hidden');
+        vscode.postMessage({ type: 'playbackFailed', currentTime: effectiveTime() || 0 });
+        return true;
+      }
+      function showFailure(text) {
         loadingOverlay.classList.add('hidden');
-        const code = vid.error ? vid.error.code : 0;
-        errorDetail.textContent = 'Media error #' + code + '. Click "Retry" or verify the file path.';
+        errorDetail.textContent = text;
         errorBox.classList.add('show');
+      }
+      vid.addEventListener('error', () => {
+        if (!vid.getAttribute('src')) return;
+        if (playbackFailed()) return;
+        const code = vid.error ? vid.error.code : 0;
+        showFailure('Media error #' + code + '. Click "Retry" or verify the file path.');
       });
 
       // Scroll wheel adjusts volume
@@ -1377,6 +1397,7 @@ function getWebviewHtml(webview, fileName, filePath) {
             showHud('Seeking optimized');
             return;
           }
+          expectVideo = !!(info && info.width > 0);
           pendingSeekTime = typeof msg.preserveTime === 'number' ? msg.preserveTime : null;
           resumeTime = typeof msg.resumeTime === 'number' ? msg.resumeTime : 0;
           if (!prefsApplied && msg.prefs) {
@@ -1397,6 +1418,8 @@ function getWebviewHtml(webview, fileName, filePath) {
           scrubTip.classList.remove('has-preview');
           pv.src = msg.src;
           pv.load();
+        } else if (msg.type === 'failed') {
+          showFailure(msg.text || 'This file could not be played.');
         } else if (msg.type === 'optimizing') {
           const base = fileSpec.textContent.replace(/ · Optimizing seek…$/, '');
           fileSpec.textContent = msg.on ? base + ' · Optimizing seek…' : base;

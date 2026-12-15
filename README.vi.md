@@ -22,6 +22,7 @@ Các trình soạn thảo nền Electron như VS Code thường thiếu codec AA
 
 - **Phát có tiếng ổn định** — tự nhận diện qua `ffprobe` và remux âm thanh `AAC / AC3 / FLAC` hoặc định dạng `MOV / MKV / AVI` sang MP3 mà không giảm chất lượng video.
 - **Stream HTTP 206 Partial Content** — tua tức thì trên video dung lượng lớn với token xác thực nội bộ.
+- **Mở mọi định dạng video** — MP4, MKV, MOV, WEBM, AVI, WMV, MPG/MPEG, VOB, MPEG-TS, 3GP, RM/RMVB, MXF, FLV, OGV…, kể cả HEVC và video 10-bit. Định dạng nào trình soạn thảo không đọc được sẽ được ffmpeg chuyển sang H.264/MP3 (có lưu cache); nếu vẫn phát lỗi, ReelPane tự chuyển đổi và phát tiếp từ đúng vị trí. Riêng `.ts`, `.mod`, `.ogg`, `.tod` mở bằng **Open with ReelPane** vì trùng đuôi với loại file khác.
 - **Mở nhanh từ mọi nơi** — nút **Open Video** ở thanh trạng thái dưới cùng, phím tắt `Ctrl+Alt+V`, menu chuột phải Explorer hoặc bấm trực tiếp file `.mp4`, `.mov`, `.mkv`, `.webm`.
 - **Tua từng frame chính xác** — phím `,` / `.` kèm hiển thị mili-giây và số thứ tự khung hình (`F126`).
 - **Khuếch đại âm lượng 200%** — đẩy âm lượng bằng Web Audio API GainNode (nhấp đúp thanh trượt để về `100%`).

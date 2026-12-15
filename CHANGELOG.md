@@ -2,6 +2,16 @@
 
 All notable changes to **ReelPane (`huxon.reelpane`)** will be documented in this file.
 
+## [1.5.0] - 2026-12-15
+
+### Added
+- Opens virtually every video format: WMV, ASF, MPG/MPEG, VOB, MPEG-TS (TS/MTS/M2TS), 3GP, RM/RMVB, MXF, DV, F4V, DivX, OGM, raw H.264/HEVC/AV1 streams and more, on top of MP4, MKV, MOV, WEBM, AVI, OGV and FLV. Anything the editor cannot play natively is converted with ffmpeg (H.264 + MP3, cached).
+- Automatic conversion on playback failure: if the player cannot decode a file it was given (or decodes the sound but not the picture), ReelPane converts it once and resumes at the same position. The error box only appears if conversion also fails.
+
+### Fixed
+- 10-bit, 4:2:2 and 4:4:4 videos (HEVC, H.264 High 10, VP9 profile 2, common from cameras and screen recorders), which loaded with a black picture or failed, are now detected and converted.
+- Extensions shared with other file types (`.ts` TypeScript, `.mod`, `.ogg`, `.tod`) do not make ReelPane their default editor; open them with **Open with ReelPane** or by drag & drop.
+
 ## [1.4.0] - 2026-12-12
 
 ### Added

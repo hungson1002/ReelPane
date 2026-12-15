@@ -1,8 +1,8 @@
 {
   "name": "reelpane",
   "displayName": "ReelPane — Video Player",
-  "description": "ReelPane is a minimalist native-audio video player for VS Code and compatible editors — automatic AAC/MOV/MKV audio remuxing, frame-by-frame stepping, 200% volume boost, A-B loop, 9:16 safe-zone guide, and lossless PNG frame capture.",
-  "version": "1.4.0",
+  "description": "ReelPane is a minimalist native-audio video player for VS Code and compatible editors — opens virtually any video format (MP4, MKV, MOV, WEBM, AVI, WMV, MPG, MPEG-TS, 3GP, HEVC, 10-bit...) with automatic ffmpeg conversion, frame-by-frame stepping, 200% volume boost, A-B loop, 9:16 safe-zone guide, and lossless PNG frame capture.",
+  "version": "1.5.0",
   "publisher": "huxon",
   "author": {
     "name": "Huxon",
@@ -39,7 +39,14 @@
     "webm",
     "audio",
     "preview",
-    "huxon"
+    "huxon",
+    "wmv",
+    "mpg",
+    "mpeg-ts",
+    "3gp",
+    "hevc",
+    "avi",
+    "flv"
   ],
   "activationEvents": [
     "onCustomEditor:reelpane.player",
@@ -56,13 +63,49 @@
         "displayName": "ReelPane",
         "selector": [
           { "filenamePattern": "*.mp4" },
+          { "filenamePattern": "*.m4v" },
           { "filenamePattern": "*.webm" },
           { "filenamePattern": "*.mov" },
+          { "filenamePattern": "*.qt" },
           { "filenamePattern": "*.mkv" },
-          { "filenamePattern": "*.m4v" },
+          { "filenamePattern": "*.mk3d" },
           { "filenamePattern": "*.avi" },
+          { "filenamePattern": "*.divx" },
           { "filenamePattern": "*.ogv" },
-          { "filenamePattern": "*.flv" }
+          { "filenamePattern": "*.ogm" },
+          { "filenamePattern": "*.flv" },
+          { "filenamePattern": "*.f4v" },
+          { "filenamePattern": "*.wmv" },
+          { "filenamePattern": "*.asf" },
+          { "filenamePattern": "*.wtv" },
+          { "filenamePattern": "*.dvr-ms" },
+          { "filenamePattern": "*.mpg" },
+          { "filenamePattern": "*.mpeg" },
+          { "filenamePattern": "*.mpe" },
+          { "filenamePattern": "*.m1v" },
+          { "filenamePattern": "*.m2v" },
+          { "filenamePattern": "*.mpv" },
+          { "filenamePattern": "*.vob" },
+          { "filenamePattern": "*.mts" },
+          { "filenamePattern": "*.m2ts" },
+          { "filenamePattern": "*.m2t" },
+          { "filenamePattern": "*.3gp" },
+          { "filenamePattern": "*.3g2" },
+          { "filenamePattern": "*.rm" },
+          { "filenamePattern": "*.rmvb" },
+          { "filenamePattern": "*.mxf" },
+          { "filenamePattern": "*.dv" },
+          { "filenamePattern": "*.nut" },
+          { "filenamePattern": "*.nsv" },
+          { "filenamePattern": "*.amv" },
+          { "filenamePattern": "*.y4m" },
+          { "filenamePattern": "*.ivf" },
+          { "filenamePattern": "*.h264" },
+          { "filenamePattern": "*.264" },
+          { "filenamePattern": "*.h265" },
+          { "filenamePattern": "*.265" },
+          { "filenamePattern": "*.hevc" },
+          { "filenamePattern": "*.obu" }
         ],
         "priority": "default"
       }
@@ -89,7 +132,7 @@
       "explorer/context": [
         {
           "command": "reelpane.openWithPlayer",
-          "when": "resourceExtname =~ /^\\.(mp4|webm|mov|mkv|m4v|avi|ogv|flv)$/i",
+          "when": "resourceExtname =~ /^\\.(mp4|m4v|webm|mov|qt|mkv|mk3d|avi|divx|ogv|ogm|ogg|flv|f4v|wmv|asf|wtv|dvr\\-ms|mpg|mpeg|mpe|m1v|m2v|mpv|vob|ts|mts|m2ts|m2t|tod|mod|3gp|3g2|rm|rmvb|mxf|dv|nut|nsv|amv|y4m|ivf|h264|264|h265|265|hevc|obu)$/i",
           "group": "navigation@1"
         }
       ],
